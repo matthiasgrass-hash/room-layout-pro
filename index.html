@@ -258,8 +258,8 @@ const CATALOG=[
   ['saeule','Säule eckig',30,30,'pillar'],['saeule_rund','Säule rund',30,30,'pillarRound'],['schornstein','Schornstein',40,40,'chimney'],
   ['treppe','Treppe gerade',100,300,'stairs'],['vorsprung','Wandvorsprung',40,20,'pillar']]],
  ['Türen',[
-  // Innentüren nach DIN 18101, Breite = lichtes Zargendurchgangsmaß (Baurichtmaß 62,5 / 75 / 87,5 / 100 / 112,5 cm)
-  ['tuer56','WC-Tür 56,1 cm',56.1,0,'door'],['tuer70','Badtür 68,6 cm',68.6,0,'door'],['tuer80','Zimmertür 81,1 cm',81.1,0,'door'],['tuer90','Zimmertür 93,6 cm',93.6,0,'door'],['tuer106','Zimmertür 106,1 cm',106.1,0,'door'],['haustuer','Haustür 100 cm',100,0,'door'],
+  // Innentüren nach DIN 18101, Breite = Türblattbreite (Baurichtmaß 62,5 / 75 / 87,5 / 100 / 112,5 cm); lichtes Maß = Türblatt − 4,9 cm
+  ['tuer56','WC-Tür 61 cm',61,0,'door'],['tuer70','Badtür 73,5 cm',73.5,0,'door'],['tuer80','Zimmertür 86 cm',86,0,'door'],['tuer90','Zimmertür 98,5 cm',98.5,0,'door'],['tuer106','Zimmertür 111 cm',111,0,'door'],['haustuer','Haustür 100 cm',100,0,'door'],
   ['tuer2','Doppeltür 160 cm',160,0,'door2'],['schiebetuer','Schiebetür 100 cm',100,0,'slider'],['durchgang','Durchgang 90 cm',90,0,'gap']]],
  ['Fenster',[
   ['fenster60','Fenster 60 cm',60,0,'window'],['fenster90','Fenster 90 cm',90,0,'window'],['fenster','Fenster 120 cm',120,0,'window'],
@@ -268,6 +268,7 @@ const CATALOG=[
 ];
 const CAT={};
 CATALOG.forEach(([g,list])=>list.forEach(([t,n,w,d,k,seats])=>CAT[t]={t,n,w,d,k,seats}));
+const lichtMass=it=>Math.round((it.w-4.9)*10)/10; // DIN 18101: lichtes Zargendurchgangsmaß = Türblatt − 49 mm
 const OPENING={door:1,door2:1,window:1,slider:1,gap:1,balcony:1};
 
 
@@ -313,7 +314,7 @@ function sample(){
 }
 
 function load(){
-  try{const raw=localStorage.getItem('grundriss.v1'); if(raw){const o=JSON.parse(raw); if(o&&o.state){state=o.state;Object.assign(settings,o.settings||{}); if(!settings.fingerMode)settings.fingerMode='auto'; delete settings.fingerDraw; try{planarize();}catch(_){} return;}}}catch(e){}
+  try{const raw=localStorage.getItem('grundriss.v1'); if(raw){const o=JSON.parse(raw); if(o&&o.state){state=o.state;Object.assign(settings,o.settings||{}); if(!settings.fingerMode)settings.fingerMode='auto'; delete settings.fingerDraw; (state.items||[]).forEach(it=>{ if(CAT[it.type]?.k==='door'&&[56.1,68.6,81.1,93.6,106.1].includes(it.w)){ it.w=Math.round((it.w+4.9)*10)/10; it.name=CAT[it.type].n; } }); try{planarize();}catch(_){} return;}}}catch(e){}
   state=sample();
 }
 function save(){
@@ -555,7 +556,7 @@ function renderPlan(c,P,s,opts={}){
   state.items.forEach(it=>{ const k=CAT[it.type]?.k; if(!['door','door2','slider','gap','balcony'].includes(k))return; if(it.w*s<28)return;
     const a=it.rot*Math.PI/180, sg=(it.fy||1), wt=it.wt||24, off=wt/2+10*px, nx=-Math.sin(a)*sg, ny=Math.cos(a)*sg;
     let ang=a; while(ang>Math.PI/2+1e-3)ang-=Math.PI; while(ang<-Math.PI/2-1e-3)ang+=Math.PI;
-    const t='LM '+fmtNum(it.w); c.save(); c.translate(it.x+nx*off,it.y+ny*off); c.rotate(ang); c.font=`500 ${10.5*px}px ${fontNum}`;
+    const t=k==='door'?fmtNum(it.w)+' · LM '+fmtNum(lichtMass(it)):'LM '+fmtNum(it.w); c.save(); c.translate(it.x+nx*off,it.y+ny*off); c.rotate(ang); c.font=`500 ${10.5*px}px ${fontNum}`;
     c.lineWidth=3*px; c.strokeStyle=P.paper; c.lineJoin='round'; c.strokeText(t,0,0); c.fillStyle=P.muted; c.fillText(t,0,0); c.restore(); });
   // Gesamtmaße durchlaufender Seiten (Maßkette außen)
   const doneW=new Set();
@@ -1103,7 +1104,7 @@ function buildPanel(onlyValues){
   else if(selection.type==='item'){ const it=itemById(selection.id); if(!it){panel.hidden=true;return;} const k=CAT[it.type]?.k; const op=OPENING[k];
     h=`<h2>${esc(CAT[it.type]?.n||'Objekt')}</h2>
     <div class="row"><label for="p_name">Bezeichnung</label><input id="p_name" class="wide" type="text" value="${esc(it.name)}"></div>
-    <div class="row"><label for="p_w">${['door','door2','slider','gap','balcony'].includes(k)?'Lichtes Maß':'Breite'}</label><div class="unit" data-u="cm"><input id="p_w" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.w)}"></div></div>
+    <div class="row"><label for="p_w">${k==='door'?'Türblattbreite':['door2','slider','gap','balcony'].includes(k)?'Lichtes Maß':'Breite'}</label><div class="unit" data-u="cm"><input id="p_w" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.w)}"></div></div>${k==='door'?`<div class="note">Lichtes Durchgangsmaß: <b>${fmtNum(lichtMass(it))} cm</b> (DIN 18101: Türblatt − 4,9 cm)</div>`:''}
     ${op?'':`<div class="row"><label for="p_d">Tiefe</label><div class="unit" data-u="cm"><input id="p_d" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.d)}"></div></div>`}
     <div class="row"><label for="p_rot">Drehung</label><div class="unit" data-u="°"><input id="p_rot" type="text" inputmode="numeric" enterkeyhint="done" value="${it.rot}"></div></div>
     <div class="actions"><button class="btn" id="p_rl" aria-label="90 Grad nach links drehen">↺ 90°</button><button class="btn" id="p_rr" aria-label="90 Grad nach rechts drehen">↻ 90°</button></div>
