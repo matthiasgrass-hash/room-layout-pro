@@ -507,7 +507,9 @@ function fmtLen(cm){ return (cm/100).toFixed(2).replace('.',',')+' m'; }
 function fmtArea(cm2){ return (cm2/10000).toFixed(2).replace('.',',')+' m²'; }
 
 let dimHits=[];
+function inSelGrp(w){ if(selection?.type!=='wall')return false; if(selection.id===w.id)return true; const sw=wallById(selection.id); return !!sw&&pushGroup(sw).includes(w); }
 function renderPlan(c,P,s,opts={}){
+  const selGrp=new Set(); if(selection?.type==='wall'){ const sw=wallById(selection.id); if(sw)pushGroup(sw).forEach(x=>selGrp.add(x.id)); }
   if(!opts.export)dimHits=[];
   const px=1/s;
   // Räume
@@ -529,7 +531,7 @@ function renderPlan(c,P,s,opts={}){
     const ea=deg[w.a]>1&&perp(w.a)?endCorr(w,w.a):0, eb=deg[w.b]>1&&perp(w.b)?endCorr(w,w.b):0;
     const A={x:a.x-ux*ea,y:a.y-uy*ea},B={x:b.x+ux*eb,y:b.y+uy*eb};
     c.beginPath(); c.moveTo(A.x+nx,A.y+ny); c.lineTo(B.x+nx,B.y+ny); c.lineTo(B.x-nx,B.y-ny); c.lineTo(A.x-nx,A.y-ny); c.closePath();
-    c.fillStyle=(!opts.export&&selection?.type==='wall'&&selection.id===w.id)?P.accent:P.ink; c.fill(); });
+    c.fillStyle=(!opts.export&&selGrp.has(w.id))?P.accent:P.ink; c.fill(); });
   // runde Fugen an schrägen Ecken
   state.nodes.forEach(n=>{ const ws=wallsAt(n.id); if(ws.length<2)return; const t=Math.max(...ws.map(x=>x.t));
     c.beginPath(); c.arc(n.x,n.y,t/2,0,Math.PI*2); c.fillStyle=(!opts.export&&selection?.type==='wall'&&ws.some(x=>x.id===selection.id))?P.ink:P.ink; c.fill(); });
@@ -547,7 +549,7 @@ function renderPlan(c,P,s,opts={}){
     c.save(); c.translate(tx,ty); c.rotate(ang); c.font=`500 ${11.5*px}px ${fontNum}`; const t=fmtLen(dispLen(w));
     if(!opts.export){ const tw=c.measureText(t).width; dimHits.push({w,x:tx,y:ty,ang,hw:Math.max(tw/2+8*px,24*px),hh:16*px}); }
     c.lineWidth=3*px; c.strokeStyle=P.paper; c.lineJoin='round'; c.strokeText(t,0,0);
-    c.fillStyle=(!opts.export&&selection?.type==='wall'&&selection.id===w.id)?P.accent:P.muted; c.fillText(t,0,0); c.restore(); });
+    c.fillStyle=(!opts.export&&selGrp.has(w.id))?P.accent:P.muted; c.fillText(t,0,0); c.restore(); });
   // Gesamtmaße durchlaufender Seiten (Maßkette außen)
   const doneW=new Set();
   state.walls.forEach(w=>{ if(doneW.has(w.id))return; const ch=chainOf(w); ch.walls.forEach(x=>doneW.add(x.id)); if(ch.walls.length<2)return;
@@ -768,7 +770,7 @@ cv.addEventListener('pointerdown',e=>{
     if(touches>=2){ if(gesture&&gesture.started&&['wall','item','node','room','rotate'].includes(gesture.kind)&&undoStack.length){ state=JSON.parse(undoStack.pop()); updateUndo(); validateSel(); }
       startPinch(); draw(); return; }
     if(!fingerDraws()){ const w=toW(p.x,p.y), hit=hitTest(w);
-      if(hit&&(hit.type==='dim'||hit.type==='handle'||hit.type==='wend'||hit.type==='wall'&&selection?.type==='wall'&&selection.id===hit.obj.id||hit.type==='item'&&selection?.type==='item'&&selection.id===hit.obj.id||hit.type==='room'&&selection?.type==='room'&&selection.id===hit.obj.id)){ primaryDown(p,true); return; }
+      if(hit&&(hit.type==='dim'||hit.type==='handle'||hit.type==='wend'||hit.type==='wall'&&selection?.type==='wall'&&inSelGrp(hit.obj)||hit.type==='item'&&selection?.type==='item'&&selection.id===hit.obj.id||hit.type==='room'&&selection?.type==='room'&&selection.id===hit.obj.id)){ primaryDown(p,true); return; }
       gesture={kind:'pan',last:p,start:p,moved:false,tapPossible:true}; return; }
   }
   if(type==='mouse'&&(e.button===1||e.button===2||spaceDown)){ gesture={kind:'pan',last:p,start:p,moved:false}; return; }
@@ -783,7 +785,7 @@ function primaryDown(p,byTouch,byMouse){
   if(hit?.type==='item'){ select(hit); gesture={kind:'item',it:hit.obj,off:{x:w.x-hit.obj.x,y:w.y-hit.obj.y},start:p,started:false,byTouch}; return; }
   if(hit?.type==='room'&&(settings.tool==='edit'||(selection?.type==='room'&&selection.id===hit.obj.id))){
     select(hit); gesture={kind:'room',r:hit.obj,last:w,start:p,started:false,byTouch}; return; }
-  if(hit?.type==='wall'&&selection?.type==='wall'&&selection.id===hit.obj.id){
+  if(hit?.type==='wall'&&selection?.type==='wall'&&inSelGrp(hit.obj)){
     gesture={kind:'wall',w:hit.obj,last:w,start:p,started:false,moved:0,byTouch}; return; }
   if(settings.tool==='edit'){
     if(hit?.type==='node'){gesture={kind:'node',n:hit.obj,start:p,started:false,byTouch}; return;}
@@ -884,16 +886,19 @@ window.addEventListener('keyup',e=>{if(e.code==='Space')spaceDown=false;});
 /* ---------- Aktionen ---------- */
 function component(startId){ const seen=new Set([startId]), q=[startId];
   while(q.length){ const id=q.pop(); wallsAt(id).forEach(w=>{ const o=w.a===id?w.b:w.a; if(!seen.has(o)){seen.add(o);q.push(o);} }); } return seen; }
-function chainOf(w,stopAtSplit){ // gerade durchlaufende Wandstücke = gesamte Seite
+function chainOf(w,stopAtSplit,sameRoom){ // gerade durchlaufende Wandstücke = gesamte Seite
   const a=node(w.a),b=node(w.b),L=dist(a,b)||1, ux=(b.x-a.x)/L, uy=(b.y-a.y)/L; const walls=[w];
-  const walk=(startId,sign)=>{ let id=startId, guard=0; for(;guard<50;guard++){ const n=node(id); if(stopAtSplit&&wallsAt(id).length<3)return id;
-      const nx=wallsAt(id).find(o=>{ if(walls.includes(o))return false; const m=node(o.a===id?o.b:o.a), l=dist(n,m)||1, vx=(m.x-n.x)/l, vy=(m.y-n.y)/l;
+  const rOf=x=>state.rooms.filter(r=>roomWalls(r).includes(x));
+  const walk=(startId,sign)=>{ let id=startId, cur=w, guard=0; for(;guard<50;guard++){ const n=node(id); if(stopAtSplit&&wallsAt(id).length<3)return id;
+      const cr=sameRoom?rOf(cur):null;
+      const nx=wallsAt(id).find(o=>{ if(walls.includes(o))return false; if(cr&&!rOf(o).some(r=>cr.includes(r)))return false; const m=node(o.a===id?o.b:o.a), l=dist(n,m)||1, vx=(m.x-n.x)/l, vy=(m.y-n.y)/l;
         return Math.abs(vx*uy-vy*ux)<0.02 && (vx*ux+vy*uy)*sign>0; });
-      if(!nx)return id; walls.push(nx); id=nx.a===id?nx.b:nx.a; } return id; };
+      if(!nx)return id; walls.push(nx); cur=nx; id=nx.a===id?nx.b:nx.a; } return id; };
   const E=walk(w.b,1), S=walk(w.a,-1); return {S:node(S),E:node(E),walls,ux,uy}; }
 // Wand (ganze Seite) parallel verschieben: Ecken bleiben verbunden, Nachbarwände behalten ihren Winkel und ändern ihre Länge
+function pushGroup(w){ return chainOf(w,true,!settings.wholeSide).walls; } // Wandstücke, die beim Ziehen gemeinsam wandern
 function makeWallMover(w,whole){
-  const ch=whole?chainOf(w,true):(()=>{ const a=node(w.a),b=node(w.b),L=dist(a,b)||1; return {S:a,E:b,walls:[w],ux:(b.x-a.x)/L,uy:(b.y-a.y)/L}; })(), nx=-ch.uy, ny=ch.ux, ids=new Set(), orig=new Map(), adj=new Map();
+  const ch=chainOf(w,true,!whole), nx=-ch.uy, ny=ch.ux, ids=new Set(), orig=new Map(), adj=new Map();
   ch.walls.forEach(c=>{ ids.add(c.a); ids.add(c.b); });
   ids.forEach(id=>{ const n=node(id); orig.set(id,{x:n.x,y:n.y}); });
   ids.forEach(id=>{ const n=orig.get(id); let best=null,bc=0;
