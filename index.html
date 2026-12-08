@@ -819,11 +819,9 @@ cv.addEventListener('pointermove',e=>{
     case 'room':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; }
       const w=toW(p.x,p.y); const dx=Math.round(w.x-gesture.last.x), dy=Math.round(w.y-gesture.last.y); if(!dx&&!dy)return;
       moveRoom(gesture.r,dx,dy); gesture.last={x:gesture.last.x+dx,y:gesture.last.y+dy}; draw(); break;}
-    case 'wall':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; gesture.ops=openingsOn(gesture.w); }
-      const w=toW(p.x,p.y); const dx=w.x-gesture.last.x, dy=w.y-gesture.last.y; const a=node(gesture.w.a),b=node(gesture.w.b);
-      // nur senkrecht zur Wand verschieben
-      const L=dist(a,b)||1, nx=-(b.y-a.y)/L, ny=(b.x-a.x)/L, k=dx*nx+dy*ny; a.x+=nx*k;a.y+=ny*k;b.x+=nx*k;b.y+=ny*k; gesture.ops.forEach(o=>{o.x+=nx*k;o.y+=ny*k;}); gesture.last=w;
-      gesture.moved=(gesture.moved||0)+k; dragHint={x:w.x,y:w.y,t:'↔ '+Math.round(Math.abs(gesture.moved))+' cm'}; draw(); break;}
+    case 'wall':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; gesture.mv=makeWallMover(gesture.w); gesture.p0=toW(gesture.start.x,gesture.start.y); }
+      const w=toW(p.x,p.y), mv=gesture.mv; const K=Math.round((w.x-gesture.p0.x)*mv.nx+(w.y-gesture.p0.y)*mv.ny);
+      mv.apply(K); dragHint={x:w.x,y:w.y,t:'↔ '+Math.abs(K)+' cm'}; draw(); break;}
   }
 });
 function endPointer(e){
@@ -872,6 +870,24 @@ function chainOf(w){ // gerade durchlaufende Wandstücke = gesamte Seite
         return Math.abs(vx*uy-vy*ux)<0.02 && (vx*ux+vy*uy)*sign>0; });
       if(!nx)return id; walls.push(nx); id=nx.a===id?nx.b:nx.a; } return id; };
   const E=walk(w.b,1), S=walk(w.a,-1); return {S:node(S),E:node(E),walls,ux,uy}; }
+// Wand (ganze Seite) parallel verschieben: Ecken bleiben verbunden, Nachbarwände behalten ihren Winkel und ändern ihre Länge
+function makeWallMover(w){
+  const ch=chainOf(w), nx=-ch.uy, ny=ch.ux, ids=new Set(), orig=new Map(), adj=new Map();
+  ch.walls.forEach(c=>{ ids.add(c.a); ids.add(c.b); });
+  ids.forEach(id=>{ const n=node(id); orig.set(id,{x:n.x,y:n.y}); });
+  ids.forEach(id=>{ const n=orig.get(id); let best=null,bc=0;
+    wallsAt(id).forEach(o=>{ if(ch.walls.includes(o))return; const fid=o.a===id?o.b:o.a; if(ids.has(fid))return;
+      const f=node(fid), l=dist(n,f)||1, vx=(n.x-f.x)/l, vy=(n.y-f.y)/l, cr=Math.abs(vx*ch.uy-vy*ch.ux);
+      if(cr>0.1&&cr>bc){ bc=cr; best={px:f.x,py:f.y,dx:vx,dy:vy}; } });
+    adj.set(id,best); });
+  const ops=[]; ch.walls.forEach(c=>openingsOn(c).forEach(it=>{ if(!ops.some(q=>q.it===it))ops.push({it,x:it.x,y:it.y}); }));
+  const S0=orig.get(ch.S.id);
+  return {nx,ny,apply(K){ const L1={px:S0.x+nx*K,py:S0.y+ny*K,dx:ch.ux,dy:ch.uy};
+    ids.forEach(id=>{ const o=orig.get(id), n=node(id), al=adj.get(id); let q=al?intersect(L1,al):null;
+      if(q&&dist(q,o)>Math.abs(K)*6+50)q=null; if(!q)q={x:o.x+nx*K,y:o.y+ny*K};
+      n.x=Math.round(q.x*10)/10; n.y=Math.round(q.y*10)/10; });
+    ops.forEach(q=>{ q.it.x=q.x+nx*K; q.it.y=q.y+ny*K; }); }};
+}
 function corrAt(n,excl){ let m=0; wallsAt(n.id).forEach(o=>{ if(!excl.includes(o))m=Math.max(m,o.t); }); return m/2; }
 function chainDispLen(ch){ const L=dist(ch.S,ch.E); return settings.measure==='inner'?L-corrAt(ch.S,ch.walls)-corrAt(ch.E,ch.walls):L; }
 // Strecken wie im CAD: alles hinter dem bewegten Ende wird mitverschoben, die Gegenseite bekommt dasselbe Maß
@@ -998,9 +1014,7 @@ function wirePanel(){
     onCommit($('#p_len'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); setWallLength(w,x,anchorPref); commitUI();});
     onCommit($('#p_side'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); setSideLength(w,x,anchorPref); commitUI();});
     $('#p_stretch').onchange=e=>{ settings.stretch=e.target.checked; save(); };
-    const shift=sign=>{ const x=num($('#p_shift').value)||10; checkpoint(); const a=node(w.a),b=node(w.b),L=dist(a,b)||1, nx=-(b.y-a.y)/L*x*sign, ny=(b.x-a.x)/L*x*sign;
-      openingsOn(w).forEach(o=>{o.x+=nx;o.y+=ny;});
-      a.x=Math.round((a.x+nx)*10)/10; a.y=Math.round((a.y+ny)*10)/10; b.x=Math.round((b.x+nx)*10)/10; b.y=Math.round((b.y+ny)*10)/10; commitUI(); };
+    const shift=sign=>{ const x=num($('#p_shift').value)||10; checkpoint(); makeWallMover(w).apply(x*sign); commitUI(); };
     $('#p_sm').onclick=()=>shift(-1); $('#p_sp').onclick=()=>shift(1);
     onCommit($('#p_t'),v=>{const x=num(v); if(x==null||x<=0||x>100){buildPanel();return;} checkpoint(); w.t=x; commitUI();}); }
   if(selection.type==='room'){ const r=roomById(selection.id);
