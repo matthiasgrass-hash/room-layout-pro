@@ -551,6 +551,12 @@ function renderPlan(c,P,s,opts={}){
     if(!opts.export){ const tw=c.measureText(t).width; dimHits.push({w,x:tx,y:ty,ang,hw:Math.max(tw/2+8*px,24*px),hh:16*px}); }
     c.lineWidth=3*px; c.strokeStyle=P.paper; c.lineJoin='round'; c.strokeText(t,0,0);
     c.fillStyle=(!opts.export&&selGrp.has(w.id))?P.accent:P.muted; c.fillText(t,0,0); c.restore(); });
+  // Lichtes Maß an Türen und Durchgängen
+  state.items.forEach(it=>{ const k=CAT[it.type]?.k; if(!['door','door2','slider','gap','balcony'].includes(k))return; if(it.w*s<28)return;
+    const a=it.rot*Math.PI/180, sg=(it.fy||1), wt=it.wt||24, off=wt/2+10*px, nx=-Math.sin(a)*sg, ny=Math.cos(a)*sg;
+    let ang=a; while(ang>Math.PI/2+1e-3)ang-=Math.PI; while(ang<-Math.PI/2-1e-3)ang+=Math.PI;
+    const t='LM '+fmtNum(it.w); c.save(); c.translate(it.x+nx*off,it.y+ny*off); c.rotate(ang); c.font=`500 ${10.5*px}px ${fontNum}`;
+    c.lineWidth=3*px; c.strokeStyle=P.paper; c.lineJoin='round'; c.strokeText(t,0,0); c.fillStyle=P.muted; c.fillText(t,0,0); c.restore(); });
   // Gesamtmaße durchlaufender Seiten (Maßkette außen)
   const doneW=new Set();
   state.walls.forEach(w=>{ if(doneW.has(w.id))return; const ch=chainOf(w); ch.walls.forEach(x=>doneW.add(x.id)); if(ch.walls.length<2)return;
@@ -1097,7 +1103,7 @@ function buildPanel(onlyValues){
   else if(selection.type==='item'){ const it=itemById(selection.id); if(!it){panel.hidden=true;return;} const k=CAT[it.type]?.k; const op=OPENING[k];
     h=`<h2>${esc(CAT[it.type]?.n||'Objekt')}</h2>
     <div class="row"><label for="p_name">Bezeichnung</label><input id="p_name" class="wide" type="text" value="${esc(it.name)}"></div>
-    <div class="row"><label for="p_w">Breite</label><div class="unit" data-u="cm"><input id="p_w" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.w)}"></div></div>
+    <div class="row"><label for="p_w">${['door','door2','slider','gap','balcony'].includes(k)?'Lichtes Maß':'Breite'}</label><div class="unit" data-u="cm"><input id="p_w" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.w)}"></div></div>
     ${op?'':`<div class="row"><label for="p_d">Tiefe</label><div class="unit" data-u="cm"><input id="p_d" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.d)}"></div></div>`}
     <div class="row"><label for="p_rot">Drehung</label><div class="unit" data-u="°"><input id="p_rot" type="text" inputmode="numeric" enterkeyhint="done" value="${it.rot}"></div></div>
     <div class="actions"><button class="btn" id="p_rl" aria-label="90 Grad nach links drehen">↺ 90°</button><button class="btn" id="p_rr" aria-label="90 Grad nach rechts drehen">↻ 90°</button></div>
