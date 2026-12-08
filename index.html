@@ -558,6 +558,18 @@ function renderPlan(c,P,s,opts={}){
     let ang=a; while(ang>Math.PI/2+1e-3)ang-=Math.PI; while(ang<-Math.PI/2-1e-3)ang+=Math.PI;
     const t=k==='door'?fmtNum(it.w)+' · LM '+fmtNum(lichtMass(it)):'LM '+fmtNum(it.w); c.save(); c.translate(it.x+nx*off,it.y+ny*off); c.rotate(ang); c.font=`500 ${10.5*px}px ${fontNum}`;
     c.lineWidth=3*px; c.strokeStyle=P.paper; c.lineJoin='round'; c.strokeText(t,0,0); c.fillStyle=P.muted; c.fillText(t,0,0); c.restore(); });
+  // Abstände der ausgewählten Tür / des Fensters bis zur nächsten Wand
+  if(!opts.export&&selection?.type==='item'){ const it=itemById(selection.id), os=it&&openingStops(it);
+    if(os){ const a=it.rot*Math.PI/180, sg=(it.fy||1), off=(it.wt||24)/2+30*px, nx=-Math.sin(a)*sg, ny=Math.cos(a)*sg;
+      const Pt=t=>({x:os.S.x+os.ux*t+nx*off,y:os.S.y+os.uy*t+ny*off});
+      let ang=Math.atan2(os.uy,os.ux); if(ang>Math.PI/2+1e-3)ang-=Math.PI; if(ang<-Math.PI/2-1e-3)ang+=Math.PI;
+      [['A',os.left,os.eL],['B',os.eR,os.right]].forEach(([which,t0,t1])=>{ if(t0==null||t1==null||t1-t0<0.5)return; const A=Pt(t0),B=Pt(t1);
+        c.strokeStyle=P.accent; c.lineWidth=1*px; c.beginPath(); c.moveTo(A.x,A.y); c.lineTo(B.x,B.y);
+        [A,B].forEach(q=>{ c.moveTo(q.x-(os.ux-nx)*4*px,q.y-(os.uy-ny)*4*px); c.lineTo(q.x+(os.ux-nx)*4*px,q.y+(os.uy-ny)*4*px);
+          c.moveTo(q.x-nx*off*0.6,q.y-ny*off*0.6); c.lineTo(q.x+nx*5*px,q.y+ny*5*px); }); c.stroke();
+        const m={x:(A.x+B.x)/2+nx*9*px,y:(A.y+B.y)/2+ny*9*px}, t=fmtNum(t1-t0); c.save(); c.translate(m.x,m.y); c.rotate(ang); c.font=`600 ${11*px}px ${fontNum}`;
+        c.lineWidth=3*px; c.strokeStyle=P.paper; c.strokeText(t,0,0); c.fillStyle=P.accent; c.fillText(t,0,0); const tw=c.measureText(t).width; c.restore();
+        dimHits.push({w:os.w,x:m.x,y:m.y,ang,hw:Math.max(tw/2+8*px,22*px),hh:14*px,op:{it,which}}); }); } }
   // Gesamtmaße durchlaufender Seiten (Maßkette außen)
   const doneW=new Set();
   state.walls.forEach(w=>{ if(doneW.has(w.id))return; const ch=chainOf(w); ch.walls.forEach(x=>doneW.add(x.id)); if(ch.walls.length<2)return;
@@ -760,6 +772,18 @@ function hostLine(n,wall){ // zwei weitere, gerade durchlaufende Wände am Knote
     const L=dist(A,B); if(L<1)continue; const dx=(B.x-A.x)/L, dy=(B.y-A.y)/L;
     if(distSeg(n,A,B)<2) return {px:A.x,py:A.y,dx,dy,t0:Math.min(30,L/2),t1:Math.max(L-30,L/2)}; }
   return null; }
+// Tür/Fenster: Abstand der Kanten bis zur Oberfläche der nächsten querstehenden Wand
+function openingStops(it){ if(!OPENING[CAT[it.type]?.k])return null; let w=null,bd=1e9;
+  state.walls.forEach(o=>{ const d=distSeg(it,node(o.a),node(o.b)); if(d<=o.t/2+3&&d<bd){bd=d;w=o;} }); if(!w)return null;
+  const ch=chainOf(w), S=ch.S, ux=ch.ux, uy=ch.uy, T=n=>(n.x-S.x)*ux+(n.y-S.y)*uy, tc=T(it);
+  const ids=new Set(); ch.walls.forEach(x=>{ids.add(x.a);ids.add(x.b);}); let left=null,right=null;
+  ids.forEach(id=>{ const n=node(id), oth=wallsAt(id).filter(o=>!ch.walls.includes(o)); if(!oth.length&&n!==ch.S&&n!==ch.E)return;
+    const corr=oth.length?Math.max(...oth.map(o=>o.t))/2:0, tn=T(n);
+    if(tn<tc){ const f=tn+corr; if(left==null||f>left)left=f; } else { const f=tn-corr; if(right==null||f<right)right=f; } });
+  return {w,S,ux,uy,tc,left,right,eL:tc-it.w/2,eR:tc+it.w/2}; }
+function setOpeningGap(it,which,x){ const os=openingStops(it); if(!os)return; let nt=null;
+  if(which==='A'&&os.left!=null)nt=os.left+x+it.w/2; if(which==='B'&&os.right!=null)nt=os.right-x-it.w/2; if(nt==null)return;
+  const d=nt-os.tc; it.x=Math.round((it.x+os.ux*d)*10)/10; it.y=Math.round((it.y+os.uy*d)*10)/10; snapOpening(it); }
 function openingsOn(w){ const a=node(w.a),b=node(w.b); return state.items.filter(it=>OPENING[CAT[it.type]?.k]&&distSeg(it,a,b)<=w.t/2+3); }
 
 /* ---------- Eingabe ---------- */
@@ -1323,11 +1347,19 @@ window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closePopovers(); } 
 
 /* ---------- Maß direkt antippen und eingeben ---------- */
 const dimEdit=$('#dimEdit'); let dimWall=null, dimCancel=false, dimSide=false;
-function openDimEditor(w,label,side){ dimSide=!!side; closePopovers(); selection={type:'wall',id:w.id}; buildPanel(); draw();
+let dimOp=null;
+function openDimEditor(w,label,side){
+  if(label&&label.op){ closePopovers(); dimOp=label.op; dimWall=null; dimCancel=false; const sx=label.x*view.s+view.ox, sy=label.y*view.s+view.oy;
+    dimEdit.style.left=Math.max(70,Math.min(VW-70,sx))+'px'; dimEdit.style.top=Math.max(80,Math.min(VH-40,sy))+'px';
+    const os=openingStops(dimOp.it); dimEdit.value=fmtNum(dimOp.which==='A'?os.eL-os.left:os.right-os.eR); dimEdit.hidden=false; dimEdit.focus(); dimEdit.select(); return; }
+  dimOp=null; dimSide=!!side; closePopovers(); selection={type:'wall',id:w.id}; buildPanel(); draw();
   const L=label||dimHits.find(d=>d.w.id===w.id); const sx=L.x*view.s+view.ox, sy=L.y*view.s+view.oy;
   dimWall=w; dimCancel=false; dimEdit.style.left=Math.max(70,Math.min(VW-70,sx))+'px'; dimEdit.style.top=Math.max(80,Math.min(VH-40,sy))+'px';
   dimEdit.value=fmtNum(dimSide?chainDispLen(chainOf(w)):dispLen(w)); dimEdit.hidden=false; dimEdit.focus(); dimEdit.select(); }
-function closeDimEditor(apply){ if(dimEdit.hidden)return; const w=dimWall; dimEdit.hidden=true; dimWall=null;
+function closeDimEditor(apply){ if(dimEdit.hidden)return;
+  if(dimOp){ const op=dimOp; dimOp=null; dimEdit.hidden=true; if(!apply||!itemById(op.it.id))return; const x=num(dimEdit.value); if(x==null||x<0)return;
+    checkpoint(); setOpeningGap(op.it,op.which,x); selection={type:'item',id:op.it.id}; commitUI(); return; }
+  const w=dimWall; dimEdit.hidden=true; dimWall=null;
   if(!apply||!w||!wallById(w.id))return; const x=num(dimEdit.value); const cur=dimSide?chainDispLen(chainOf(w)):dispLen(w); if(x==null||x<=1||Math.abs(x-cur)<.05)return;
   checkpoint(); if(dimSide)setSideLength(w,x,anchorPref); else setWallLength(w,x,anchorPref); commitUI(); toast(settings.stretch!==false?'Maß geändert – Gegenseite mitgezogen':'Maß geändert'); }
 dimEdit.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault(); closeDimEditor(true);} if(e.key==='Escape'){e.preventDefault(); dimCancel=true; closeDimEditor(false);} });
