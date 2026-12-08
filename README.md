@@ -12,6 +12,7 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Türen und Fenster rasten in Wänden ein
 - Standardmöbel aus dem Menü (Wohnen, Schlafen, Küche, Bad, Arbeiten)
 - Ausgewählte Wände, Türen, Fenster, Möbel und Räume per Stift oder Finger verschieben (Wände auch zentimetergenau); Endpunkt einer ausgewählten Wand ziehen ändert Länge und Winkel
+- Innentüren nach DIN 18101 mit lichtem Durchgangsmaß: WC-Tür 56,1 cm, Badtür 68,6 cm, Zimmertür 81,1 / 93,6 / 106,1 cm (Baurichtmaß 62,5 / 75 / 87,5 / 100 / 112,5 cm)
 - Wand verschieben: die Wand eines Raums bewegt sich als Ganzes (auch wenn eine Nachbarwand sie in Stücke teilt), Wandstücke anderer Räume bleiben stehen, an Anschlüssen entsteht automatisch ein Versatz (Option „Ganze Seite mitverschieben“ nimmt die gesamte gerade Seite mit); Ecken bleiben verbunden, angrenzende Wände werden länger/kürzer (Winkel bleibt), Maße und Maßkette passen sich automatisch an; beim Ziehen rastet die Wand bündig in der Flucht anderer paralleler Wände ein („bündig“)
 - Wand teilen (Wand-Fenster → „Teilen bei … cm“, leer = Mitte): Teilungspunkt ziehen ergibt eine Ecke, Teilstück verschieben einen Versatz mit neuer Querwand
 - Räume wie ein Puzzle zusammensetzen: einen Raum an einen anderen schieben – er rastet an der Wand ein, die gemeinsame Wand wird zu einer einzigen Wand; verbundene Räume bewegen sich danach gemeinsam (inkl. Türen, Fenster und Möbel)

@@ -258,7 +258,8 @@ const CATALOG=[
   ['saeule','Säule eckig',30,30,'pillar'],['saeule_rund','Säule rund',30,30,'pillarRound'],['schornstein','Schornstein',40,40,'chimney'],
   ['treppe','Treppe gerade',100,300,'stairs'],['vorsprung','Wandvorsprung',40,20,'pillar']]],
  ['Türen',[
-  ['tuer70','Tür 70 cm',70,0,'door'],['tuer80','Tür 80 cm',80,0,'door'],['tuer90','Tür 90 cm',90,0,'door'],['haustuer','Haustür 100 cm',100,0,'door'],
+  // Innentüren nach DIN 18101, Breite = lichtes Zargendurchgangsmaß (Baurichtmaß 62,5 / 75 / 87,5 / 100 / 112,5 cm)
+  ['tuer56','WC-Tür 56,1 cm',56.1,0,'door'],['tuer70','Badtür 68,6 cm',68.6,0,'door'],['tuer80','Zimmertür 81,1 cm',81.1,0,'door'],['tuer90','Zimmertür 93,6 cm',93.6,0,'door'],['tuer106','Zimmertür 106,1 cm',106.1,0,'door'],['haustuer','Haustür 100 cm',100,0,'door'],
   ['tuer2','Doppeltür 160 cm',160,0,'door2'],['schiebetuer','Schiebetür 100 cm',100,0,'slider'],['durchgang','Durchgang 90 cm',90,0,'gap']]],
  ['Fenster',[
   ['fenster60','Fenster 60 cm',60,0,'window'],['fenster90','Fenster 90 cm',90,0,'window'],['fenster','Fenster 120 cm',120,0,'window'],
@@ -1165,10 +1166,10 @@ function thumbShape(cnv,key){ const pts=SHAPES.find(x=>x[0]===key)[2]();
     c.fillStyle=pal.room; c.fill(); c.lineWidth=3.5; c.lineJoin='miter'; c.strokeStyle=pal.ink; c.stroke(); }); }
 function buildLib(){ document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.tab===libTab));
   let groups=[];
-  const catG=g=>CATALOG.filter(x=>x[0]===g).map(([g,list])=>[g==='Bauteile'?'Säulen & Bauteile':g,list.map(([t,n,w,d])=>({k:t,n,dim:d?`${w}×${d}`:`${w} cm`}))]);
+  const catG=g=>CATALOG.filter(x=>x[0]===g).map(([g,list])=>[g==='Bauteile'?'Säulen & Bauteile':g,list.map(([t,n,w,d])=>({k:t,n,dim:d?`${w}×${d}`:`${String(w).replace('.',',')} cm`}))]);
   if(libTab==='rooms')groups=[['Grundformen',SHAPES.slice(0,6).map(([k,n])=>({k,n,shape:true}))],['Schräge Formen',SHAPES.slice(6).map(([k,n])=>({k,n,shape:true}))],...catG('Bauteile')];
-  else groups=CATALOG.filter(([g])=>g!=='Bauteile'&&(libTab==='openings')===(g==='Türen'||g==='Fenster')).map(([g,list])=>[g,list.map(([t,n,w,d])=>({k:t,n,dim:d?`${w}×${d}`:`${w} cm`}))]);
-  libBody.innerHTML=groups.map(([g,list])=>`<h3>${g}</h3><div class="grid">${list.map(o=>`<button class="tile" data-k="${o.k}" data-shape="${o.shape?1:''}"><canvas></canvas><b>${o.n.replace(/ \d+ cm$| \d+×\d+$/,'')}</b>${o.dim?`<small>${o.dim}</small>`:''}</button>`).join('')}</div>`).join('');
+  else groups=CATALOG.filter(([g])=>g!=='Bauteile'&&(libTab==='openings')===(g==='Türen'||g==='Fenster')).map(([g,list])=>[g,list.map(([t,n,w,d])=>({k:t,n,dim:d?`${w}×${d}`:`${String(w).replace(".",",")} cm`}))]);
+  libBody.innerHTML=groups.map(([g,list])=>`<h3>${g}</h3><div class="grid">${list.map(o=>`<button class="tile" data-k="${o.k}" data-shape="${o.shape?1:''}"><canvas></canvas><b>${o.n.replace(/ [\d,]+ cm$| \d+×\d+$/,'')}</b>${o.dim?`<small>${o.dim}</small>`:''}</button>`).join('')}</div>`).join('');
   libBody.querySelectorAll('.tile').forEach(t=>{ const cnv=t.querySelector('canvas'); t.dataset.shape?thumbShape(cnv,t.dataset.k):thumbItem(cnv,t.dataset.k);
     t.onclick=()=>{ openLib(false); t.dataset.shape?addShape(t.dataset.k):addFurniture(t.dataset.k); }; }); }
 function openLib(on){ lib.hidden=!on; libBtn.setAttribute('aria-expanded',on); if(on){ $('#settings').hidden=true; $('#exportMenu').hidden=true; buildLib(); } }
