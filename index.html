@@ -330,6 +330,10 @@ function commitUI(){ planarize(); save(); updateUndo(); buildPanel(); draw(); }
 // Liegt eine Ecke mitten auf einer anderen Wand (z. B. überlappende Wände), wird die Wand dort geteilt; doppelte Stücke werden eins
 function planarize(){ let ch=false;
   for(let guard=0;guard<200;guard++){ let did=false;
+    // deckungsgleiche Ecken zusammenführen
+    mrg: for(let i=0;i<state.nodes.length;i++)for(let j=i+1;j<state.nodes.length;j++){ const A=state.nodes[i],B=state.nodes[j];
+      if(dist(A,B)<0.6&&wallsAt(A.id).length&&wallsAt(B.id).length){ mergeNodes(A.id,B.id); did=true; break mrg; } }
+    if(did){ ch=true; continue; }
     loop: for(const w of state.walls){ const A=node(w.a),B=node(w.b); if(!A||!B)continue; const L=dist(A,B); if(L<2)continue;
       for(const n of state.nodes){ if(n.id===w.a||n.id===w.b)continue; if(dist(n,A)<1||dist(n,B)<1)continue;
         if(distSeg(n,A,B)<0.6&&wallsAt(n.id).length){ splitWall(w,{x:n.x,y:n.y}); did=true; break loop; } } }
@@ -830,8 +834,9 @@ cv.addEventListener('pointermove',e=>{
       const w=toW(p.x,p.y), g=gesture.grp; let D={x:Math.round(w.x-gesture.p0.x),y:Math.round(w.y-gesture.p0.y)};
       const sn=snapGroup(g,D); D=sn.D; applyGroup(g,D); dragHint=sn.snapped?{x:w.x,y:w.y,t:'Andocken'}:null; draw(); break;}
     case 'wall':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; gesture.mv=makeWallMover(gesture.w); gesture.p0=toW(gesture.start.x,gesture.start.y); }
-      const w=toW(p.x,p.y), mv=gesture.mv; const K=Math.round((w.x-gesture.p0.x)*mv.nx+(w.y-gesture.p0.y)*mv.ny);
-      mv.apply(K); dragHint={x:w.x,y:w.y,t:'↔ '+Math.abs(K)+' cm'}; draw(); break;}
+      const w=toW(p.x,p.y), mv=gesture.mv; let K=Math.round((w.x-gesture.p0.x)*mv.nx+(w.y-gesture.p0.y)*mv.ny);
+      const sn=mv.snap(K,12*px); if(sn!=null)K=sn;
+      mv.apply(K); dragHint={x:w.x,y:w.y,t:'↔ '+fmtNum(Math.abs(K))+' cm'+(sn!=null?' · bündig':'')}; draw(); break;}
   }
 });
 function endPointer(e){
@@ -902,7 +907,10 @@ function makeWallMover(w){
       state.rooms.forEach(r=>{ const L=r.nodes.length; for(let i=0;i<L;i++){ if(r.nodes[i]!==d.id)continue;
         if(r.nodes[(i+1)%L]===d.fid){ r.nodes.splice(i+1,0,nn.id); break; } if(r.nodes[(i-1+L)%L]===d.fid){ r.nodes.splice(i,0,nn.id); break; } } }); }); };
   const S0=orig.get(ch.S.id);
-  return {nx,ny,K:0,detached:false,hasSplit:det.length>0,apply(K){ this.K=K; if(K&&!this.detached&&det.length){ detach(); this.detached=true; }
+  // Fluchten paralleler Wände (z. B. angedockter Räume) zum Einrasten
+  const cands=[]; state.walls.forEach(o=>{ if(ch.walls.includes(o))return; const C=node(o.a),E=node(o.b),l=dist(C,E); if(l<1)return;
+    if(Math.abs((E.x-C.x)/l*ch.uy-(E.y-C.y)/l*ch.ux)>0.02)return; const off=(C.x-S0.x)*nx+(C.y-S0.y)*ny; if(Math.abs(off)>0.5)cands.push(Math.round(off*10)/10); });
+  return {nx,ny,K:0,detached:false,hasSplit:det.length>0,snap(K,thr){ let best=null; cands.forEach(c=>{ if(Math.abs(c-K)<thr&&(best==null||Math.abs(c-K)<Math.abs(best-K)))best=c; }); return best; },apply(K){ this.K=K; if(K&&!this.detached&&det.length){ detach(); this.detached=true; }
     const L1={px:S0.x+nx*K,py:S0.y+ny*K,dx:ch.ux,dy:ch.uy};
     ids.forEach(id=>{ const o=orig.get(id), n=node(id), al=adj.get(id); let q=al?intersect(L1,al):null;
       if(q&&dist(q,o)>Math.abs(K)*6+50)q=null; if(!q)q={x:o.x+nx*K,y:o.y+ny*K};
