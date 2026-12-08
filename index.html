@@ -312,7 +312,7 @@ function sample(){
 }
 
 function load(){
-  try{const raw=localStorage.getItem('grundriss.v1'); if(raw){const o=JSON.parse(raw); if(o&&o.state){state=o.state;Object.assign(settings,o.settings||{}); if(!settings.fingerMode)settings.fingerMode='auto'; delete settings.fingerDraw; return;}}}catch(e){}
+  try{const raw=localStorage.getItem('grundriss.v1'); if(raw){const o=JSON.parse(raw); if(o&&o.state){state=o.state;Object.assign(settings,o.settings||{}); if(!settings.fingerMode)settings.fingerMode='auto'; delete settings.fingerDraw; try{planarize();}catch(_){} return;}}}catch(e){}
   state=sample();
 }
 function save(){
@@ -326,7 +326,15 @@ function checkpoint(){
 function updateUndo(){ $('#undo').disabled=!undoStack.length; $('#redo').disabled=!redoStack.length; }
 function undo(){ if(!undoStack.length)return; redoStack.push(JSON.stringify(state)); state=JSON.parse(undoStack.pop()); validateSel(); commitUI(); }
 function redo(){ if(!redoStack.length)return; undoStack.push(JSON.stringify(state)); state=JSON.parse(redoStack.pop()); validateSel(); commitUI(); }
-function commitUI(){ save(); updateUndo(); buildPanel(); draw(); }
+function commitUI(){ planarize(); save(); updateUndo(); buildPanel(); draw(); }
+// Liegt eine Ecke mitten auf einer anderen Wand (z. B. überlappende Wände), wird die Wand dort geteilt; doppelte Stücke werden eins
+function planarize(){ let ch=false;
+  for(let guard=0;guard<200;guard++){ let did=false;
+    loop: for(const w of state.walls){ const A=node(w.a),B=node(w.b); if(!A||!B)continue; const L=dist(A,B); if(L<2)continue;
+      for(const n of state.nodes){ if(n.id===w.a||n.id===w.b)continue; if(dist(n,A)<1||dist(n,B)<1)continue;
+        if(distSeg(n,A,B)<0.6&&wallsAt(n.id).length){ splitWall(w,{x:n.x,y:n.y}); did=true; break loop; } } }
+    if(!did)break; ch=true; }
+  if(ch){ dedupeWalls(); cleanup(); } return ch; }
 
 /* ---------- Geometrie ---------- */
 const node=id=>state.nodes.find(n=>n.id===id);
