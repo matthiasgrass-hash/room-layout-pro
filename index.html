@@ -356,7 +356,7 @@ function centroid(P){let a=0,cx=0,cy=0;for(let i=0;i<P.length;i++){const p=P[i],
   if(Math.abs(a)<1e-6){return {x:P.reduce((s,p)=>s+p.x,0)/P.length,y:P.reduce((s,p)=>s+p.y,0)/P.length};} return {x:cx/(3*a),y:cy/(3*a)};}
 function inPoly(p,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];
   if(((a.y>p.y)!==(b.y>p.y))&&(p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x))c=!c;}return c;}
-function isRect(r){const P=roomPoly(r); if(P.length!==4)return false;
+function isRect(r){let P=roomPoly(r); P=P.filter((p,i)=>{ const a=P[(i-1+P.length)%P.length],b=P[(i+1)%P.length]; return Math.abs((p.x-a.x)*(b.y-p.y)-(p.y-a.y)*(b.x-p.x))>1; }); if(P.length!==4)return false;
   for(let i=0;i<4;i++){const p=P[i],q=P[(i+1)%4]; if(Math.abs(p.x-q.x)>0.5&&Math.abs(p.y-q.y)>0.5)return false;} return true;}
 
 function getNode(x,y){ const n=state.nodes.find(n=>Math.hypot(n.x-x,n.y-y)<1); if(n)return n;
@@ -537,7 +537,9 @@ function renderPlan(c,P,s,opts={}){
   const doneW=new Set();
   state.walls.forEach(w=>{ if(doneW.has(w.id))return; const ch=chainOf(w); ch.walls.forEach(x=>doneW.add(x.id)); if(ch.walls.length<2)return;
     const S=ch.S,E=ch.E,L=dist(S,E); if(L*s<60)return; const nx=-ch.uy, ny=ch.ux; const m={x:(S.x+E.x)/2,y:(S.y+E.y)/2};
-    const side=((m.x-allC.x)*nx+(m.y-allC.y)*ny)>=0?1:-1; const t=Math.max(...ch.walls.map(x=>x.t)); const off=(t/2+34*px)*side;
+    const t=Math.max(...ch.walls.map(x=>x.t)); const inside=k=>{ const q={x:m.x+nx*(t/2+15)*k,y:m.y+ny*(t/2+15)*k}; return state.rooms.some(r=>inPoly(q,roomPoly(r))); };
+    const inP=inside(1), inN=inside(-1); if(inP&&inN)return; // Innenwand: keine Maßkette quer durch den Raum
+    const side=inP!==inN?(inP?-1:1):(((m.x-allC.x)*nx+(m.y-allC.y)*ny)>=0?1:-1); const off=(t/2+34*px)*side;
     const A={x:S.x+nx*off,y:S.y+ny*off}, B={x:E.x+nx*off,y:E.y+ny*off};
     c.strokeStyle=P.muted; c.lineWidth=1*px; c.beginPath(); c.moveTo(A.x,A.y); c.lineTo(B.x,B.y);
     [[S,A],[E,B]].forEach(([p,q])=>{ c.moveTo(p.x+nx*(t/2+6*px)*side,p.y+ny*(t/2+6*px)*side); c.lineTo(q.x+nx*5*px*side,q.y+ny*5*px*side);
@@ -816,9 +818,9 @@ cv.addEventListener('pointermove',e=>{
       else { const ws=wallsAt(n.id); dragHint=ws.length?{x:n.x,y:n.y,t:ws.map(x=>fmtLen(dispLen(x))).join(' · ')}:null; }
       draw(); break;}
     case 'dim':{ if(dist(p,gesture.start)>8)gesture.moved=true; if(gesture.moved){ view.ox+=p.x-gesture.last.x; view.oy+=p.y-gesture.last.y; draw(); } gesture.last=p; break;}
-    case 'room':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; }
-      const w=toW(p.x,p.y); const dx=Math.round(w.x-gesture.last.x), dy=Math.round(w.y-gesture.last.y); if(!dx&&!dy)return;
-      moveRoom(gesture.r,dx,dy); gesture.last={x:gesture.last.x+dx,y:gesture.last.y+dy}; draw(); break;}
+    case 'room':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; gesture.grp=roomGroup(gesture.r); gesture.p0=toW(gesture.start.x,gesture.start.y); }
+      const w=toW(p.x,p.y), g=gesture.grp; let D={x:Math.round(w.x-gesture.p0.x),y:Math.round(w.y-gesture.p0.y)};
+      const sn=snapGroup(g,D); D=sn.D; applyGroup(g,D); dragHint=sn.snapped?{x:w.x,y:w.y,t:'Andocken'}:null; draw(); break;}
     case 'wall':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; gesture.mv=makeWallMover(gesture.w); gesture.p0=toW(gesture.start.x,gesture.start.y); }
       const w=toW(p.x,p.y), mv=gesture.mv; const K=Math.round((w.x-gesture.p0.x)*mv.nx+(w.y-gesture.p0.y)*mv.ny);
       mv.apply(K); dragHint={x:w.x,y:w.y,t:'↔ '+Math.abs(K)+' cm'}; draw(); break;}
@@ -836,7 +838,10 @@ function endPointer(e){
       if(pathLen*view.s<10){ select(g.hit); return; }
       if(e.type==='pointercancel'){draw();return;}
       if(commitStroke(g.pts)){commitUI();} else draw(); break;}
-    case 'item': case 'rotate': case 'wall': case 'room': if(g.started)commitUI(); else draw(); break;
+    case 'wall': if(g.started&&g.mv&&g.mv.K===0){ if(g.mv.detached&&undoStack.length){ state=JSON.parse(undoStack.pop()); updateUndo(); validateSel(); } draw(); break; }
+      if(g.started)commitUI(); else draw(); break;
+    case 'room': if(g.started){ const n=joinGroup(g.grp); if(n)toast('Angedockt – gemeinsame Wand ist jetzt eine Wand'); validateSel(); commitUI(); } else draw(); break;
+    case 'item': case 'rotate': if(g.started)commitUI(); else draw(); break;
     case 'dim': if(!g.moved)openDimEditor(g.w,g.label,g.side); break;
     case 'node': if(g.started){ (g.ops||[]).forEach(o=>snapOpening(o)); if(g.merge)mergeNodes(g.merge.id,g.n.id); cleanup(); validateSel(); commitUI(); } else draw(); break;
   }
@@ -863,16 +868,16 @@ window.addEventListener('keyup',e=>{if(e.code==='Space')spaceDown=false;});
 /* ---------- Aktionen ---------- */
 function component(startId){ const seen=new Set([startId]), q=[startId];
   while(q.length){ const id=q.pop(); wallsAt(id).forEach(w=>{ const o=w.a===id?w.b:w.a; if(!seen.has(o)){seen.add(o);q.push(o);} }); } return seen; }
-function chainOf(w){ // gerade durchlaufende Wandstücke = gesamte Seite
+function chainOf(w,stopAtSplit){ // gerade durchlaufende Wandstücke = gesamte Seite
   const a=node(w.a),b=node(w.b),L=dist(a,b)||1, ux=(b.x-a.x)/L, uy=(b.y-a.y)/L; const walls=[w];
-  const walk=(startId,sign)=>{ let id=startId, guard=0; for(;guard<50;guard++){ const n=node(id);
+  const walk=(startId,sign)=>{ let id=startId, guard=0; for(;guard<50;guard++){ const n=node(id); if(stopAtSplit&&wallsAt(id).length<3)return id;
       const nx=wallsAt(id).find(o=>{ if(walls.includes(o))return false; const m=node(o.a===id?o.b:o.a), l=dist(n,m)||1, vx=(m.x-n.x)/l, vy=(m.y-n.y)/l;
         return Math.abs(vx*uy-vy*ux)<0.02 && (vx*ux+vy*uy)*sign>0; });
       if(!nx)return id; walls.push(nx); id=nx.a===id?nx.b:nx.a; } return id; };
   const E=walk(w.b,1), S=walk(w.a,-1); return {S:node(S),E:node(E),walls,ux,uy}; }
 // Wand (ganze Seite) parallel verschieben: Ecken bleiben verbunden, Nachbarwände behalten ihren Winkel und ändern ihre Länge
 function makeWallMover(w){
-  const ch=chainOf(w), nx=-ch.uy, ny=ch.ux, ids=new Set(), orig=new Map(), adj=new Map();
+  const ch=chainOf(w,true), nx=-ch.uy, ny=ch.ux, ids=new Set(), orig=new Map(), adj=new Map();
   ch.walls.forEach(c=>{ ids.add(c.a); ids.add(c.b); });
   ids.forEach(id=>{ const n=node(id); orig.set(id,{x:n.x,y:n.y}); });
   ids.forEach(id=>{ const n=orig.get(id); let best=null,bc=0;
@@ -881,8 +886,16 @@ function makeWallMover(w){
       if(cr>0.1&&cr>bc){ bc=cr; best={px:f.x,py:f.y,dx:vx,dy:vy}; } });
     adj.set(id,best); });
   const ops=[]; ch.walls.forEach(c=>openingsOn(c).forEach(it=>{ if(!ops.some(q=>q.it===it))ops.push({it,x:it.x,y:it.y}); }));
+  // Teilungspunkte (nur zwei gerade durchlaufende Wände): beim Verschieben entsteht dort ein Versatz mit neuer Querwand
+  const det=[]; [ch.S.id,ch.E.id].forEach(id=>{ const ws=wallsAt(id).filter(o=>!ch.walls.includes(o)); if(ws.length!==1||adj.get(id))return;
+    const o=ws[0], fid=o.a===id?o.b:o.a; det.push({id,o,fid}); });
+  const detach=()=>{ det.forEach(d=>{ const n=node(d.id), nn={id:nid('n'),x:n.x,y:n.y}; state.nodes.push(nn);
+      if(d.o.a===d.id)d.o.a=nn.id; else d.o.b=nn.id; addWall(nn.id,d.id,d.o.t);
+      state.rooms.forEach(r=>{ const L=r.nodes.length; for(let i=0;i<L;i++){ if(r.nodes[i]!==d.id)continue;
+        if(r.nodes[(i+1)%L]===d.fid){ r.nodes.splice(i+1,0,nn.id); break; } if(r.nodes[(i-1+L)%L]===d.fid){ r.nodes.splice(i,0,nn.id); break; } } }); }); };
   const S0=orig.get(ch.S.id);
-  return {nx,ny,apply(K){ const L1={px:S0.x+nx*K,py:S0.y+ny*K,dx:ch.ux,dy:ch.uy};
+  return {nx,ny,K:0,detached:false,hasSplit:det.length>0,apply(K){ this.K=K; if(K&&!this.detached&&det.length){ detach(); this.detached=true; }
+    const L1={px:S0.x+nx*K,py:S0.y+ny*K,dx:ch.ux,dy:ch.uy};
     ids.forEach(id=>{ const o=orig.get(id), n=node(id), al=adj.get(id); let q=al?intersect(L1,al):null;
       if(q&&dist(q,o)>Math.abs(K)*6+50)q=null; if(!q)q={x:o.x+nx*K,y:o.y+ny*K};
       n.x=Math.round(q.x*10)/10; n.y=Math.round(q.y*10)/10; });
@@ -945,6 +958,47 @@ function addShape(key){ const sh=SHAPES.find(x=>x[0]===key); if(!sh)return; chec
   const t=settings.wallT; for(let i=0;i<ids.length;i++)addWall(ids[i],ids[(i+1)%ids.length],t);
   const r={id:nid('r'),name:'Raum '+(state.rooms.length+1),nodes:ids}; state.rooms.push(r); selection={type:'room',id:r.id}; commitUI();
   toast('Raum ausgewählt – ziehen zum Verschieben, Maße rechts eingeben'); }
+// Puzzle: Raum (samt allen daran hängenden Räumen) verschieben, an Wänden anderer Räume einrasten und gemeinsame Wände verschmelzen
+function roomGroup(r){ const ids=component(r.nodes[0]); r.nodes.forEach(id=>component(id).forEach(x=>ids.add(x)));
+  const rooms=state.rooms.filter(x=>x.nodes.every(id=>ids.has(id))), walls=state.walls.filter(w=>ids.has(w.a)&&ids.has(w.b));
+  const orig=new Map(); ids.forEach(id=>{ const n=node(id); if(n)orig.set(id,{x:n.x,y:n.y}); });
+  const its=new Set(); walls.forEach(w=>openingsOn(w).forEach(it=>its.add(it)));
+  state.items.forEach(it=>{ if(!OPENING[CAT[it.type]?.k]&&rooms.some(x=>inPoly(it,roomPoly(x))))its.add(it); });
+  return {ids,orig,walls,items:[...its].map(it=>({it,x:it.x,y:it.y}))}; }
+function applyGroup(g,D){ g.orig.forEach((o,id)=>{ const n=node(id); if(n){ n.x=Math.round((o.x+D.x)*10)/10; n.y=Math.round((o.y+D.y)*10)/10; } });
+  g.items.forEach(q=>{ q.it.x=q.x+D.x; q.it.y=q.y+D.y; }); }
+function snapGroup(g,D){ const thr=18/view.s, stat=state.nodes.filter(n=>!g.ids.has(n.id)), sw=state.walls.filter(w=>!g.ids.has(w.a)&&!g.ids.has(w.b));
+  const P=id=>{ const o=g.orig.get(id); return {x:o.x+D.x,y:o.y+D.y}; };
+  let best=null;
+  g.walls.forEach(w=>{ const A=P(w.a),B=P(w.b),L=dist(A,B); if(L<1)return; const ux=(B.x-A.x)/L,uy=(B.y-A.y)/L,nx=-uy,ny=ux;
+    sw.forEach(o=>{ const C=node(o.a),E=node(o.b),l=dist(C,E); if(l<1)return; const vx=(E.x-C.x)/l,vy=(E.y-C.y)/l; if(Math.abs(ux*vy-uy*vx)>0.02)return;
+      const off=(C.x-A.x)*nx+(C.y-A.y)*ny; if(Math.abs(off)>thr||(best&&Math.abs(off)>=Math.abs(best.off)))return;
+      const t1=(C.x-A.x)*ux+(C.y-A.y)*uy, t2=(E.x-A.x)*ux+(E.y-A.y)*uy; if(Math.max(t1,t2)<-thr||Math.min(t1,t2)>L+thr)return; // muss sich überlappen
+      best={off,ux,uy,nx,ny}; }); });
+  if(best){ D={x:D.x+best.nx*best.off,y:D.y+best.ny*best.off}; let ba=null;
+    g.orig.forEach((o,id)=>{ const q={x:o.x+D.x,y:o.y+D.y}; stat.forEach(s=>{ if(Math.abs((s.x-q.x)*best.nx+(s.y-q.y)*best.ny)>1)return;
+      const a=(s.x-q.x)*best.ux+(s.y-q.y)*best.uy; if(Math.abs(a)<thr&&(ba==null||Math.abs(a)<Math.abs(ba)))ba=a; }); });
+    if(ba!=null)D={x:D.x+best.ux*ba,y:D.y+best.uy*ba}; return {D,snapped:true}; }
+  let bn=null,bd=thr; g.orig.forEach((o,id)=>{ const q={x:o.x+D.x,y:o.y+D.y}; stat.forEach(s=>{ const d=dist(s,q); if(d<bd){bd=d;bn={x:s.x-q.x,y:s.y-q.y};} }); });
+  if(bn)return {D:{x:D.x+bn.x,y:D.y+bn.y},snapped:true}; return {D,snapped:false}; }
+function dedupeWalls(){ const seen=new Map(); let ch=0; state.walls=state.walls.filter(w=>{ const k=[w.a,w.b].sort().join('|'); const o=seen.get(k);
+    if(o){ o.t=Math.max(o.t,w.t); ch++; return false; } seen.set(k,w); return true; }); return ch; }
+function joinGroup(g){ const tol=1.5; let joined=0;
+  for(let guard=0;guard<60;guard++){ let did=false; const inG=id=>g.ids.has(id);
+    // 1) Ecken, die aufeinander liegen, verschmelzen
+    outer: for(const a of state.nodes){ if(!inG(a.id))continue; for(const b of state.nodes){ if(inG(b.id)||b===a)continue;
+        if(dist(a,b)<tol){ a.x=b.x; a.y=b.y; mergeNodes(b.id,a.id); g.ids.add(b.id); did=true; joined++; break outer; } } }
+    if(did)continue;
+    // 2) Ecke liegt auf einer Wand des anderen Raums -> Wand dort teilen
+    outer2: for(const w of state.walls){ const wg=inG(w.a)&&inG(w.b), ws=!inG(w.a)&&!inG(w.b); if(!wg&&!ws)continue; const A=node(w.a),B=node(w.b);
+      for(const n of state.nodes){ if(n.id===w.a||n.id===w.b||(wg?inG(n.id):!inG(n.id)))continue;
+        if(distSeg(n,A,B)<tol&&dist(n,A)>tol&&dist(n,B)>tol){ if(inG(n.id)){ const q=projSeg(n,A,B); n.x=Math.round(q.x*10)/10; n.y=Math.round(q.y*10)/10; }
+          const m=splitWall(w,{x:n.x,y:n.y}); if(m.id!==n.id){ mergeNodes(n.id,m.id); } did=true; joined++; break outer2; } } }
+    if(did)continue;
+    // 3) doppelte Wände (gleiche Ecken) zu einer machen
+    if(dedupeWalls()){ joined++; continue; }
+    break; }
+  cleanup(); return joined; }
 function moveRoom(r,dx,dy){ r.nodes.forEach(id=>{const n=node(id); n.x+=dx; n.y+=dy;}); }
 function rotateRoom(r,deg90){ const P=roomPoly(r), c=centroid(P); const k=deg90>0?1:-1;
   r.nodes.forEach(id=>{const n=node(id), dx=n.x-c.x, dy=n.y-c.y; n.x=Math.round(c.x-k*dy); n.y=Math.round(c.y+k*dx);}); }
@@ -972,6 +1026,8 @@ function buildPanel(onlyValues){
     <label class="toggle" for="p_stretch"><input type="checkbox" id="p_stretch"${settings.stretch!==false?' checked':''}> Gegenüberliegende Wand mitziehen</label>
     <div class="row"><label for="p_anchor">Fester Punkt</label><select id="p_anchor"><option value="a">Anfang (●)</option><option value="b">Ende (○)</option><option value="m">Mitte</option></select></div>
     <div class="row"><label for="p_t">Wandstärke</label><div class="unit" data-u="cm"><input id="p_t" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(w.t)}"></div></div>
+    <div class="row"><label for="p_split">Teilen bei</label><div class="unit" data-u="cm"><input id="p_split" type="text" inputmode="decimal" enterkeyhint="done" placeholder="Mitte"></div></div>
+    <div class="actions"><button class="btn" id="p_splitbtn" aria-label="Wand an dieser Stelle teilen">Wand teilen</button></div>
     <div class="row"><label for="p_shift">Verschieben um</label><div class="unit" data-u="cm"><input id="p_shift" type="text" inputmode="decimal" enterkeyhint="done" placeholder="z. B. 20"></div></div>
     <div class="actions"><button class="btn" id="p_sm" aria-label="Wand zur einen Seite verschieben">◀ Seite A</button><button class="btn" id="p_sp" aria-label="Wand zur anderen Seite verschieben">Seite B ▶</button></div>
     <div class="note">Winkel ${ang}°. Wand ziehen = parallel verschieben. <b>Endpunkt</b> (Kreis) ziehen = Länge und Winkel ändern, rastet bei 90°/45° ein. Angeschlossene Wände passen sich an. Freie Fläche ziehen verschiebt die Ansicht, Tippen beendet die Auswahl.</div>
@@ -1016,6 +1072,10 @@ function wirePanel(){
     $('#p_stretch').onchange=e=>{ settings.stretch=e.target.checked; save(); };
     const shift=sign=>{ const x=num($('#p_shift').value)||10; checkpoint(); makeWallMover(w).apply(x*sign); commitUI(); };
     $('#p_sm').onclick=()=>shift(-1); $('#p_sp').onclick=()=>shift(1);
+    $('#p_splitbtn').onclick=()=>{ const a=node(w.a),b=node(w.b),L=dist(a,b); let x=num($('#p_split').value); x=x==null?L/2:x+(settings.measure==='inner'?endCorr(w,w.a):0);
+      if(!(x>1&&x<L-1)){ toast('Teilungspunkt muss auf der Wand liegen'); return; } checkpoint();
+      const n=splitWall(w,{x:a.x+(b.x-a.x)*x/L,y:a.y+(b.y-a.y)*x/L}); commitUI();
+      toast('Wand geteilt – Teilungspunkt ziehen ergibt eine Ecke, Teilstück ziehen einen Versatz'); };
     onCommit($('#p_t'),v=>{const x=num(v); if(x==null||x<=0||x>100){buildPanel();return;} checkpoint(); w.t=x; commitUI();}); }
   if(selection.type==='room'){ const r=roomById(selection.id);
     onCommit($('#p_name'),v=>{checkpoint(); r.name=v.trim()||r.name; commitUI();});

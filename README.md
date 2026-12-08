@@ -13,6 +13,8 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Standardmöbel aus dem Menü (Wohnen, Schlafen, Küche, Bad, Arbeiten)
 - Ausgewählte Wände, Türen, Fenster, Möbel und Räume per Stift oder Finger verschieben (Wände auch zentimetergenau); Endpunkt einer ausgewählten Wand ziehen ändert Länge und Winkel
 - Wand verschieben: die ganze Seite wandert mit, Ecken bleiben verbunden, angrenzende Wände werden länger/kürzer (Winkel bleibt), Maße und Maßkette passen sich automatisch an
+- Wand teilen (Wand-Fenster → „Teilen bei … cm“, leer = Mitte): Teilungspunkt ziehen ergibt eine Ecke, Teilstück verschieben einen Versatz mit neuer Querwand
+- Räume wie ein Puzzle zusammensetzen: einen Raum an einen anderen schieben – er rastet an der Wand ein, die gemeinsame Wand wird zu einer einzigen Wand; verbundene Räume bewegen sich danach gemeinsam (inkl. Türen, Fenster und Möbel)
 - Flächen farbig füllen (10 Farben) und Bodenmuster (Parkett, Fliesen, Dielen); Möbel einfärben
 - Helle und dunkle Darstellung (Mond-Symbol oben rechts)
 - Bibliothek mit Vorschaubildern für Räume, Türen, Fenster und Möbel
