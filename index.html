@@ -1015,6 +1015,23 @@ function joinGroup(g){ const tol=1.5; let joined=0;
     if(dedupeWalls()){ joined++; continue; }
     break; }
   cleanup(); return joined; }
+// Angedockten Raum wieder lösen: eigene Wände und Ecken, kleiner Abstand zum Nachbarn
+function isDocked(r){ const mine=roomWalls(r); return r.nodes.some(id=>wallsAt(id).some(w=>!mine.includes(w))); }
+function detachRoom(r,gap=30){ const mine=roomWalls(r); if(!isDocked(r))return false; const others=state.rooms.filter(x=>x!==r);
+  const P0=roomPoly(r), c=centroid(P0); const shared=mine.filter(w=>others.some(o=>roomWalls(o).includes(w)));
+  // Richtung weg vom Nachbarn
+  let dx=0,dy=0; shared.forEach(w=>{ const a=node(w.a),b=node(w.b),L=dist(a,b)||1; let nx=-(b.y-a.y)/L, ny=(b.x-a.x)/L; const m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    if((c.x-m.x)*nx+(c.y-m.y)*ny<0){nx=-nx;ny=-ny;} dx+=nx*L; dy+=ny*L; });
+  if(Math.hypot(dx,dy)<1e-6){ const oc=others.filter(o=>o.nodes.some(id=>r.nodes.includes(id))).map(o=>centroid(roomPoly(o)));
+    oc.forEach(q=>{dx+=c.x-q.x; dy+=c.y-q.y;}); }
+  const dl=Math.hypot(dx,dy)||1; dx=dx/dl*gap; dy=dy/dl*gap;
+  const its=new Set(); mine.filter(w=>!shared.includes(w)).forEach(w=>openingsOn(w).forEach(it=>its.add(it)));
+  state.items.forEach(it=>{ if(!OPENING[CAT[it.type]?.k]&&inPoly(it,P0))its.add(it); });
+  const map=new Map(); r.nodes.forEach(id=>{ if(wallsAt(id).some(w=>!mine.includes(w))||others.some(o=>o.nodes.includes(id))){ const n=node(id), nn={id:nid('n'),x:n.x,y:n.y}; state.nodes.push(nn); map.set(id,nn.id); } });
+  mine.forEach(w=>{ const a=map.get(w.a)||w.a, b=map.get(w.b)||w.b; if(shared.includes(w))state.walls.push({id:nid('w'),a,b,t:w.t}); else { w.a=a; w.b=b; } });
+  r.nodes=r.nodes.map(id=>map.get(id)||id);
+  r.nodes.forEach(id=>{ const n=node(id); n.x=Math.round((n.x+dx)*10)/10; n.y=Math.round((n.y+dy)*10)/10; });
+  its.forEach(it=>{ it.x+=dx; it.y+=dy; }); cleanup(); return true; }
 function moveRoom(r,dx,dy){ r.nodes.forEach(id=>{const n=node(id); n.x+=dx; n.y+=dy;}); }
 function rotateRoom(r,deg90){ const P=roomPoly(r), c=centroid(P); const k=deg90>0?1:-1;
   r.nodes.forEach(id=>{const n=node(id), dx=n.x-c.x, dy=n.y-c.y; n.x=Math.round(c.x-k*dy); n.y=Math.round(c.y+k*dx);}); }
@@ -1047,6 +1064,8 @@ function buildPanel(onlyValues){
     <div class="row"><label for="p_shift">Verschieben um</label><div class="unit" data-u="cm"><input id="p_shift" type="text" inputmode="decimal" enterkeyhint="done" placeholder="z. B. 20"></div></div>
     <div class="actions"><button class="btn" id="p_sm" aria-label="Wand zur einen Seite verschieben">◀ Seite A</button><button class="btn" id="p_sp" aria-label="Wand zur anderen Seite verschieben">Seite B ▶</button></div>
     <div class="note">Winkel ${ang}°. Wand ziehen = parallel verschieben. <b>Endpunkt</b> (Kreis) ziehen = Länge und Winkel ändern, rastet bei 90°/45° ein. Angeschlossene Wände passen sich an. Freie Fläche ziehen verschiebt die Ansicht, Tippen beendet die Auswahl.</div>
+    ${(()=>{ const wr=state.rooms.filter(r=>roomWalls(r).includes(w)); return wr.length>=2?`<div class="note"><b>Wand lösen</b> – gemeinsame Wand wieder trennen, der gewählte Raum rückt 30 cm ab und bekommt eine eigene Wand:</div>
+    <div class="actions">${wr.map(r=>`<button class="btn" data-detach="${r.id}">${esc(r.name)} lösen</button>`).join('')}</div>`:''; })()}
     <div class="actions"><button class="btn del" id="p_del">Wand löschen</button></div>`;
   }
   else if(selection.type==='room'){ const r=roomById(selection.id); if(!r){panel.hidden=true;return;}
@@ -1060,6 +1079,7 @@ function buildPanel(onlyValues){
       <div class="row"><label for="p_rh">Tiefe</label><div class="unit" data-u="cm"><input id="p_rh" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(d.h)}"></div></div>`;}
     else{ h+=`<div class="note">Wandlängen</div><div class="walllist">${roomWalls(r).map((w,i)=>`<div class="row"><label for="p_w${i}">Wand ${i+1}</label><div class="unit" data-u="cm"><input id="p_w${i}" data-wall="${w.id}" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(dispLen(w))}"></div></div>`).join('')}</div>`; }
     h+=`<div class="actions"><button class="btn" id="p_rrl" aria-label="Raum 90 Grad links drehen">↺ 90°</button><button class="btn" id="p_rrr" aria-label="Raum 90 Grad rechts drehen">↻ 90°</button><button class="btn" id="p_mir">Spiegeln</button></div>
+    ${isDocked(r)?`<div class="actions"><button class="btn" data-detach="${r.id}">Vom Nachbarraum lösen</button></div>`:''}
     <div class="note">Raum ist ausgewählt: mit Stift oder Finger hineintippen und ziehen, um ihn zu verschieben.</div>
     <div class="actions"><button class="btn del" id="p_del">Raum löschen</button></div>`;
   }
@@ -1082,6 +1102,8 @@ function wireSwatches(obj){ panel.querySelectorAll('.sw').forEach(b=>b.onclick=(
 function onCommit(el,fn){ if(!el)return; const go=()=>{fn(el.value);}; el.addEventListener('change',go); el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.blur();}}); }
 function wirePanel(){
   const del=$('#p_del'); if(del)del.onclick=deleteSel;
+  panel.querySelectorAll('[data-detach]').forEach(b=>b.onclick=()=>{ const r=roomById(b.dataset.detach); if(!r)return; checkpoint();
+    if(detachRoom(r)){ selection={type:'room',id:r.id}; commitUI(); toast('Raum gelöst – jetzt einzeln verschiebbar'); } });
   if(selection.type==='wall'){ const w=wallById(selection.id); const anc=$('#p_anchor'); anc.value=anchorPref; anc.onchange=()=>{anchorPref=anc.value;};
     onCommit($('#p_len'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); setWallLength(w,x,anchorPref); commitUI();});
     onCommit($('#p_side'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); setSideLength(w,x,anchorPref); commitUI();});
