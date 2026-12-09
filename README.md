@@ -12,7 +12,7 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Türen und Fenster rasten in Wänden ein
 - Standardmöbel aus dem Menü (Wohnen, Schlafen, Küche, Bad, Arbeiten)
 - Ausgewählte Wände, Türen, Fenster, Möbel und Räume per Stift oder Finger verschieben (Wände auch zentimetergenau); Endpunkt einer ausgewählten Wand ziehen ändert Länge und Winkel
-- Medizintechnik (Einfügen → Medizintechnik): CT GE Revolution ACT maßstäblich aus der Feasibility-Zeichnung (178,4 × 426 cm inkl. Tischverfahrweg), frei verschieb- und drehbar; im DXF auf Layer MEDIZINTECHNIK
+- Medizintechnik (Einfügen → Medizintechnik): CT GE Revolution ACT maßstäblich aus der Feasibility-Zeichnung (178,4 × 426 cm inkl. Tischverfahrweg), frei verschieb- und drehbar (fein: 0,5°-Schritte am Drehgriff, ±1°/±5°-Tasten, Eingabe mit Nachkommastelle); im DXF auf Layer MEDIZINTECHNIK
 - Raumname frei eingeben oder aus der Auswahl wählen (Untersuchungsraum, Bedienraum, Technikraum, Arztzimmer, Warten, Umkleide); bei ausgewähltem Raum lässt sich die Beschriftung frei im Raum verschieben
 - Möbel „Arbeitsplatz mit PC“: Tischplatte 160 × 80 cm (Länge/Tiefe = Tischplatte, Maße werden angezeigt) mit Monitor, Tastatur, Maus und Bürostuhl davor
 - Maße feststellen: im Wand-Fenster „🔓 Maß feststellen“ (im Raum-Fenster für alle Wände des Raums) – die Wand behält ihre Länge, Verschieben/Strecken, das sie ändern würde, wird blockiert; Schloss-Symbol am Maß, Lösen über denselben Knopf

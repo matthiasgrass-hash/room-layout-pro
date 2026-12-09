@@ -580,6 +580,7 @@ function label(c,txt,x,y,px,P,size,maxW){ c.save(); c.font=`500 ${size*px}px ${g
 let fontNum='"IBM Plex Mono", ui-monospace, Menlo, monospace', fontUi='"IBM Plex Sans", system-ui, sans-serif';
 const getFontNum=()=>fontNum;
 
+const normRot=a=>{ a=Math.round(a*10)/10; return ((a%360)+360)%360; };
 function fmtLen(cm){ return (cm/100).toFixed(2).replace('.',',')+' m'; }
 function fmtArea(cm2){ return (cm2/10000).toFixed(2).replace('.',',')+' m²'; }
 
@@ -926,8 +927,8 @@ cv.addEventListener('pointermove',e=>{
       const w=toW(p.x,p.y); const it=gesture.it; it.x=Math.round(w.x-gesture.off.x); it.y=Math.round(w.y-gesture.off.y);
       if(OPENING[CAT[it.type]?.k])snapOpening(it); draw(); break;}
     case 'rotate':{ if(!gesture.started){checkpoint();gesture.started=true;} const it=gesture.it; const w=toW(p.x,p.y);
-      let a=Math.atan2(w.x-it.x,-(w.y-it.y))/deg; if(it.fy<0)a+=180; a=Math.round(a/15)*15; it.rot=((a%360)+360)%360;
-      dragHint={x:w.x,y:w.y,t:it.rot+'°'}; draw(); buildPanel(true); break;}
+      let a=Math.atan2(w.x-it.x,-(w.y-it.y))/deg; if(it.fy<0)a+=180; const st=CAT[it.type]?.k==='ctscan'?0.5:1, m15=Math.round(a/15)*15; a=Math.abs(a-m15)<=2?m15:Math.round(a/st)*st; it.rot=normRot(a); // feine Schritte, rastet bei 15°-Vielfachen ein
+      dragHint={x:w.x,y:w.y,t:fmtNum(it.rot)+'°'}; draw(); buildPanel(true); break;}
     case 'node':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; }
       const n=gesture.n; let w=toW(p.x,p.y); const thr=10*px;
       if(!gesture.ops&&gesture.wall)gesture.ops=openingsOn(gesture.wall);
@@ -1190,7 +1191,7 @@ const fmtNum=v=>String(r1(v)).replace('.',',');
 let anchorPref='a';
 function buildPanel(onlyValues){
   if(!selection){panel.hidden=true;return;}
-  if(onlyValues&&selection.type==='item'){const it=itemById(selection.id); const el=$('#p_rot'); if(it&&el)el.value=it.rot; return;}
+  if(onlyValues&&selection.type==='item'){const it=itemById(selection.id); const el=$('#p_rot'); if(it&&el)el.value=fmtNum(it.rot); return;}
   panel.hidden=false; let h='';
   const mlabel=settings.measure==='inner'?'Innenmaß':'Achsmaß';
   if(selection.type==='wall'){ const w=wallById(selection.id); if(!w){panel.hidden=true;return;}
@@ -1235,11 +1236,12 @@ function buildPanel(onlyValues){
     <div class="row"><label for="p_name">Bezeichnung</label><input id="p_name" class="wide" type="text" value="${esc(it.name)}"></div>
     <div class="row"><label for="p_w">${k==='door'?'Türblattbreite':['door2','slider','gap','balcony'].includes(k)?'Lichtes Maß':k==='workstation'?'Tischlänge':'Breite'}</label><div class="unit" data-u="cm"><input id="p_w" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.w)}"></div></div>${op?`<div class="row"><label for="p_std">Standardgröße</label><select id="p_std"><option value="">Andere…</option>${stdSizes(k).map(w=>`<option value="${w}"${Math.abs(w-it.w)<.05?' selected':''}>${fmtNum(w)} cm</option>`).join('')}</select></div>`:''}${k==='door'?`<div class="note">Lichtes Durchgangsmaß: <b>${fmtNum(lichtMass(it))} cm</b> (DIN 18101: Türblatt − 4,9 cm)</div>`:''}
     ${op?'':`<div class="row"><label for="p_d">${k==='workstation'?'Tischtiefe':'Tiefe'}</label><div class="unit" data-u="cm"><input id="p_d" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.d)}"></div></div>`}
-    <div class="row"><label for="p_rot">Drehung</label><div class="unit" data-u="°"><input id="p_rot" type="text" inputmode="numeric" enterkeyhint="done" value="${it.rot}"></div></div>
+    <div class="row"><label for="p_rot">Drehung</label><div class="unit" data-u="°"><input id="p_rot" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.rot)}"></div></div>
+    ${op?'':`<div class="actions fine"><button class="btn" data-rot="-5" aria-label="5 Grad nach links drehen">↺ 5°</button><button class="btn" data-rot="-1" aria-label="1 Grad nach links drehen">↺ 1°</button><button class="btn" data-rot="1" aria-label="1 Grad nach rechts drehen">↻ 1°</button><button class="btn" data-rot="5" aria-label="5 Grad nach rechts drehen">↻ 5°</button></div>`}
     <div class="actions"><button class="btn" id="p_rl" aria-label="90 Grad nach links drehen">↺ 90°</button><button class="btn" id="p_rr" aria-label="90 Grad nach rechts drehen">↻ 90°</button></div>
     ${(k==='door'||k==='door2'||k==='balcony')?`<div class="actions"><button class="btn" id="p_fx">Anschlag wechseln</button><button class="btn" id="p_fy">Aufschlag wechseln</button></div>`:''}
     ${op?'':`<div><div class="note">Farbe</div>${swatches(it.color)}</div>`}
-    <div class="note">${op?'Zum Verschieben ziehen – rastet in der nächsten Wand ein.':'Zum Verschieben ziehen, am blauen Kreis drehen.'}</div>
+    <div class="note">${op?'Zum Verschieben ziehen – rastet in der nächsten Wand ein.':'Zum Verschieben ziehen, am blauen Kreis drehen (in 1°-Schritten, beim CT 0,5°; rastet bei 15°-Vielfachen ein).'}</div>
     <div class="actions"><button class="btn" id="p_dup">Duplizieren</button><button class="btn del" id="p_del">Löschen</button></div>`;
   }
   panel.innerHTML=h; wirePanel();
@@ -1281,9 +1283,10 @@ function wirePanel(){
     const std=$('#p_std'); if(std)std.onchange=()=>{ const w=num(std.value); if(w==null)return; checkpoint(); setOpeningSize(it,w); commitUI(); };
     onCommit($('#p_w'),v=>{const x=num(v); if(x==null||x<=0){buildPanel();return;} checkpoint(); it.w=x; if(OPENING[CAT[it.type].k])snapOpening(it); commitUI();});
     onCommit($('#p_d'),v=>{const x=num(v); if(x==null||x<=0){buildPanel();return;} checkpoint(); it.d=x; commitUI();});
-    onCommit($('#p_rot'),v=>{const x=num(v); if(x==null){buildPanel();return;} checkpoint(); it.rot=((Math.round(x)%360)+360)%360; commitUI();});
-    $('#p_rl').onclick=()=>{checkpoint(); it.rot=(it.rot+270)%360; commitUI();};
-    $('#p_rr').onclick=()=>{checkpoint(); it.rot=(it.rot+90)%360; commitUI();};
+    onCommit($('#p_rot'),v=>{const x=num(v); if(x==null){buildPanel();return;} checkpoint(); it.rot=normRot(x); commitUI();});
+    panel.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{ checkpoint(); it.rot=normRot(it.rot+(+b.dataset.rot)); commitUI(); });
+    $('#p_rl').onclick=()=>{checkpoint(); it.rot=normRot(it.rot+270); commitUI();};
+    $('#p_rr').onclick=()=>{checkpoint(); it.rot=normRot(it.rot+90); commitUI();};
     const fx=$('#p_fx'),fy=$('#p_fy'); if(fx)fx.onclick=()=>{checkpoint(); it.fx*=-1; commitUI();}; if(fy)fy.onclick=()=>{checkpoint(); it.fy*=-1; commitUI();};
     wireSwatches(it);
     $('#p_dup').onclick=()=>{checkpoint(); const c={...it,id:nid('i'),x:it.x+30,y:it.y+30}; state.items.push(c); selection={type:'item',id:c.id}; commitUI();}; }
