@@ -157,8 +157,16 @@ button,select,input{font:inherit;color:var(--ink)}
 .toast{position:absolute;left:50%;top:var(--bar-b,76px);transform:translateX(-50%);background:var(--ink);color:var(--paper);
   padding:8px 14px;border-radius:999px;font-size:13px;opacity:0;max-width:calc(100% - 32px);text-align:center;z-index:5;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
-.overlay{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px}
+.overlay{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:24px}
 .overlay .card{background:var(--sheet);border-radius:14px;padding:16px;max-width:min(900px,100%);max-height:100%;display:flex;flex-direction:column;gap:12px}
+.pdfcard{width:min(1000px,100%);height:calc(100vh - 48px);height:calc(100dvh - 48px);overflow:hidden}
+.pdfhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.pdfhead .note{margin-top:2px}
+.pdfview{flex:1 1 0;min-height:0;overflow:auto;background:#e9ebee;border:1px solid var(--line);border-radius:8px;padding:12px;position:relative;-webkit-overflow-scrolling:touch}
+.pdfview canvas{display:block;width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.pdfview.zoom canvas{width:220%;max-width:none}
+.pdfcard .actions{flex:none}
+.pdfcard .actions .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .overlay img{max-width:100%;max-height:70vh;border:1px solid var(--line);border-radius:8px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;background:#fff}
 @media (max-width:900px){.hint{display:none}}
 @media (max-width:720px){
@@ -227,13 +235,16 @@ button,select,input{font:inherit;color:var(--ink)}
     <button class="btn menu" id="exSave"><b>Speichern</b><span>Plan als .json – später weiterbearbeiten</span></button>
     <button class="btn menu" id="exSaveAs"><b>Speichern unter …</b><span>Ort und Dateinamen selbst wählen</span></button>
     <button class="btn menu" id="exOpen"><b>Öffnen</b><span>Gespeicherten Plan (.json) laden</span></button>
-    <button class="btn menu" id="exImport"><b>PDF-Grundriss importieren</b><span>Als maßstäbliche Vorlage zum Nachzeichnen (PDF, PNG, JPG)</span></button>
+    <button class="btn menu" id="exImport"><b>PDF-Grundriss importieren</b><span>Wände, Räume, Türen und Fenster werden übernommen</span></button>
     <input type="file" id="importFile" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" hidden>
+    <button class="btn menu" id="exPhoto"><b>Foto / Bild importieren</b><span>JPEG, PNG oder Foto der Kamera als Vorlage – wird kalibriert</span></button>
+    <input type="file" id="photoFile" accept="image/*" hidden>
     <div id="ulSection" hidden>
       <strong style="display:block;margin:6px 0">Vorlage</strong>
       <div class="ulrow"><label for="ulOp">Deckkraft</label><input type="range" id="ulOp" min="10" max="100" step="5"></div>
       <div class="actions" style="margin-top:8px"><button class="btn" id="ulConvert" style="flex-basis:100%">In Wände und Räume umwandeln</button></div>
       <div class="actions" style="margin-top:6px"><button class="btn" id="ulMove" aria-pressed="false">Verschieben</button><button class="btn" id="ulCalib">Neu kalibrieren</button></div>
+      <div class="ulrow" style="margin-top:8px"><span>Drehen</span><div class="actions"><button class="btn" data-ulrot="-90" aria-label="Vorlage 90 Grad nach links drehen">↺ 90°</button><button class="btn" data-ulrot="-0.5" aria-label="Vorlage 0,5 Grad nach links drehen">↺ ½°</button><button class="btn" data-ulrot="0.5" aria-label="Vorlage 0,5 Grad nach rechts drehen">↻ ½°</button><button class="btn" data-ulrot="90" aria-label="Vorlage 90 Grad nach rechts drehen">↻ 90°</button></div></div>
       <div class="actions" style="margin-top:6px"><button class="btn" id="ulShow">Ausblenden</button><button class="btn" id="ulDel">Entfernen</button></div>
     </div>
     <input type="file" id="openFile" accept=".json,application/json" hidden>
@@ -262,6 +273,13 @@ button,select,input{font:inherit;color:var(--ink)}
   <div id="sizeMenu" class="sizemenu" role="menu" aria-label="Standardgröße wählen" hidden></div>
   <input id="dimEdit" class="dimedit" type="text" inputmode="decimal" enterkeyhint="done" aria-label="Neues Maß in Zentimetern" hidden>
   <div class="toast" id="toast"></div>
+  <div class="overlay" id="pdfOverlay" hidden role="dialog" aria-labelledby="pdfTitle">
+    <div class="card pdfcard">
+      <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><button class="btn" id="pdfZoom" aria-pressed="false">Vergrößern</button></div>
+      <div class="pdfview" id="pdfView"><div class="note" id="pdfWait">Vorschau wird erstellt …</div><canvas id="pdfCanvas" hidden></canvas></div>
+      <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs">Speichern unter …</button><button class="btn primary" id="pdfSave">PDF speichern</button></div>
+    </div>
+  </div>
   <div class="overlay" id="overlay" hidden>
     <div class="card">
       <div class="row"><strong>Grundriss als Bild</strong><button class="btn" id="closeOverlay">Schließen</button></div>
@@ -584,7 +602,7 @@ function drawItem(c,it,P,px,isSel){
     c.save(); c.scale(it.fx,it.fy); c.rotate(-it.rot*deg); const a=it.rot*deg, hy=Math.abs(Math.sin(a))*w/2+Math.abs(Math.cos(a))*d/2;
     c.font=`600 ${9*px}px ${fontUi}`; c.textAlign='center'; c.textBaseline='top'; c.lineJoin='round'; c.lineWidth=3*px; c.strokeStyle=P.paper;
     c.strokeText(it.name,0,hy+6*px); c.fillStyle=P.ink; c.fillText(it.name,0,hy+6*px); c.restore(); }
-  else if(c.__export&&it.name){ // Export: alle Möbel beschriften, mit weißem Rand für Lesbarkeit
+  else if(c.__export&&it.name&&!OPENING[k]){ // Export: alle Möbel beschriften, mit weißem Rand für Lesbarkeit
     c.save(); c.scale(it.fx,it.fy); if(it.rot>90&&it.rot<=270)c.rotate(Math.PI);
     const fs=Math.min(10,Math.max(6.5,Math.min(w,d)/px*.28)); c.font=`500 ${fs*px}px ${fontUi}`; c.textAlign='center'; c.textBaseline='middle';
     const maxW=Math.max(w-6*px,0); let t=it.name; while(t.length>3&&c.measureText(t).width>maxW)t=t.slice(0,-2); if(t!==it.name)t=t.slice(0,-1)+'…';
@@ -707,8 +725,8 @@ function draw(){
     c.strokeStyle=color;c.lineWidth=1;c.stroke(); };
   if(minor<100)drawGrid(minor,pal.grid); drawGrid(100,pal.gridMajor);
   c.setTransform(DPR*s,0,0,DPR*s,DPR*view.ox,DPR*view.oy);
-  if(underlay&&underlay.show&&underlay.img){ c.save(); c.globalAlpha=underlay.op; c.imageSmoothingQuality='high'; c.drawImage(underlay.img,underlay.x,underlay.y,underlay.iw*underlay.sx,underlay.ih*underlay.sy); c.restore();
-    if(ulMove){ c.save(); c.setLineDash([8/s,6/s]); c.strokeStyle=pal.accent; c.lineWidth=2/s; c.strokeRect(underlay.x,underlay.y,underlay.iw*underlay.sx,underlay.ih*underlay.sy); c.restore(); } }
+  if(underlay&&underlay.show&&underlay.img){ c.save(); c.globalAlpha=underlay.op; c.imageSmoothingQuality='high'; c.translate(underlay.x,underlay.y); c.rotate((underlay.rot||0)*Math.PI/180); c.drawImage(underlay.img,0,0,underlay.iw*underlay.sx,underlay.ih*underlay.sy); c.restore();
+    if(ulMove){ c.save(); c.translate(underlay.x,underlay.y); c.rotate((underlay.rot||0)*Math.PI/180); c.setLineDash([8/s,6/s]); c.strokeStyle=pal.accent; c.lineWidth=2/s; c.strokeRect(0,0,underlay.iw*underlay.sx,underlay.ih*underlay.sy); c.restore(); } }
   renderPlan(c,pal,s);
   if(calib){ const px_=1/s; c.save(); c.strokeStyle=pal.accent; c.fillStyle=pal.accent; c.lineWidth=2*px_;
     const mark=q=>{ c.beginPath(); c.arc(q.x,q.y,5*px_,0,Math.PI*2); c.fill(); c.beginPath(); c.moveTo(q.x-14*px_,q.y); c.lineTo(q.x+14*px_,q.y); c.moveTo(q.x,q.y-14*px_); c.lineTo(q.x,q.y+14*px_); c.stroke(); };
@@ -1395,6 +1413,10 @@ async function saveFile(blob,name,ask){
 /* ---------- Vorlage: PDF-/Bild-Import mit Kalibrierung ---------- */
 let underlay=null, calib=null, ulMove=false;
 const UL_KEY='grundriss.underlay';
+// Vorlagen-Transformation: Bildpixel → Welt (cm): skalieren (sx, sy), drehen (rot °), verschieben (x, y)
+function ulW(px_,py_,u=underlay){ const a=(u.rot||0)*Math.PI/180, X=px_*u.sx, Y=py_*u.sy; return {x:u.x+X*Math.cos(a)-Y*Math.sin(a), y:u.y+X*Math.sin(a)+Y*Math.cos(a)}; }
+function ulI(w,u=underlay){ const a=-(u.rot||0)*Math.PI/180, X=w.x-u.x, Y=w.y-u.y; return {x:(X*Math.cos(a)-Y*Math.sin(a))/u.sx, y:(X*Math.sin(a)+Y*Math.cos(a))/u.sy}; }
+function rotateUl(da){ if(!underlay)return; const u=underlay, c=ulW(u.iw/2,u.ih/2); u.rot=normRot((u.rot||0)+da); const c2=ulW(u.iw/2,u.ih/2); u.x+=c.x-c2.x; u.y+=c.y-c2.y; saveUnderlay(); draw(); }
 function ulData(){ if(!underlay)return null; const {img,...d}=underlay; return d; }
 function saveUnderlay(){ try{ if(underlay)localStorage.setItem(UL_KEY,JSON.stringify(ulData())); else localStorage.removeItem(UL_KEY); }
   catch(e){ if(!saveUnderlay.warned){ saveUnderlay.warned=true; toast('Vorlage ist zu groß zum automatischen Speichern – mit „Speichern“ als Datei sichern.'); } } }
@@ -1405,7 +1427,7 @@ function updateUlUi(){ const sec=$('#ulSection'); if(!sec)return; sec.hidden=!un
   $('#ulOp').value=Math.round(underlay.op*100); $('#ulConvert').hidden=!(underlay.vec&&underlay.vec.segs&&underlay.vec.segs.length); $('#ulShow').textContent=underlay.show?'Ausblenden':'Einblenden'; $('#ulMove').setAttribute('aria-pressed',ulMove); }
 function fitRect(x0,y0,x1,y1){ const top=barBottom()+10, bottom=VW<720?120:110, side=VW<720?20:130; const aw=VW-side-40, ah=VH-top-bottom;
   view.s=Math.max(0.08,Math.min(6,Math.min(aw/(x1-x0+80),ah/(y1-y0+80)))); view.ox=(VW<720?20:110)+aw/2-(x0+x1)/2*view.s; view.oy=top+ah/2-(y0+y1)/2*view.s; draw(); }
-const fitUnderlay=()=>{ if(underlay)fitRect(underlay.x,underlay.y,underlay.x+underlay.iw*underlay.sx,underlay.y+underlay.ih*underlay.sy); };
+const fitUnderlay=()=>{ if(!underlay)return; const P=[ulW(0,0),ulW(underlay.iw,0),ulW(underlay.iw,underlay.ih),ulW(0,underlay.ih)]; fitRect(Math.min(...P.map(p=>p.x)),Math.min(...P.map(p=>p.y)),Math.max(...P.map(p=>p.x)),Math.max(...P.map(p=>p.y))); };
 function setBar(html,btn,fn){ const b=$('#calibBar'); if(!html){ b.hidden=true; $('#hint')&&($('#hint').style.visibility=''); return; }
   $('#calibText').innerHTML=html; $('#calibBtn').textContent=btn; $('#calibBtn').onclick=fn; b.hidden=false; $('#hint')&&($('#hint').style.visibility='hidden'); }
 let pdfjsReady=null;
@@ -1558,9 +1580,9 @@ function findFaces(nodes,walls){
 
 // Wandgeometrie aus der kalibrierten Vorlage in den Plan übernehmen – danach ist alles normal bearbeitbar
 function convertUnderlay(){ const u=underlay; if(!u||!u.vec||!u.vec.segs.length){ toast('Diese Vorlage enthält keine Vektorlinien (Scan oder Bild) – bitte die Wände nachzeichnen.'); return; }
-  const W=(x,y)=>({x:u.x+x*u.sx,y:u.y+y*u.sy}); const S=u.vec.segs; const segs=[];
+  const W=(x,y)=>ulW(x,y,u); const S=u.vec.segs; const segs=[]; const ra=(u.rot||0)*Math.PI/180;
   for(let i=0;i<S.length;i+=5){ const a=W(S[i],S[i+1]), b=W(S[i+2],S[i+3]); segs.push([a.x,a.y,b.x,b.y,S[i+4]]); }
-  const RR=u.vec.rects||[], rects=[]; for(let i=0;i<RR.length;i+=6){ const c=W(RR[i],RR[i+1]); let ux=RR[i+2]*u.sx, uy=RR[i+3]*u.sy; const L=Math.hypot(ux,uy)||1; ux/=L; uy/=L;
+  const RR=u.vec.rects||[], rects=[]; for(let i=0;i<RR.length;i+=6){ const c=W(RR[i],RR[i+1]); let ux0=RR[i+2]*u.sx, uy0=RR[i+3]*u.sy; const L=Math.hypot(ux0,uy0)||1; ux0/=L; uy0/=L; const ux=ux0*Math.cos(ra)-uy0*Math.sin(ra), uy=ux0*Math.sin(ra)+uy0*Math.cos(ra);
     rects.push([c.x,c.y,ux,uy,RR[i+4]*Math.hypot(RR[i+2]*u.sx,RR[i+3]*u.sy),RR[i+5]*Math.hypot(RR[i+3]*u.sx,RR[i+2]*u.sy)]); }
   let r; try{ r=detectWallsFromSegs(segs,rects); }catch(e){ console.warn(e); r={walls:[]}; }
   if(!r.walls.length){ toast('Im PDF wurden keine Wände erkannt – bitte die Wände auf der Vorlage nachzeichnen.'); return; }
@@ -1617,7 +1639,7 @@ async function importPlanFile(file){
 }
 function startCalib(){ if(!underlay)return; ulMove=false; updateUlUi(); selection=null; calib={pts:[],refs:[]}; buildPanel(); calibText(); draw(); }
 function calibText(){ const n=calib.refs.length+1;
-  setBar(`<b>Referenzmaß ${n} von 2:</b> Tippe auf Anfang und Ende einer Strecke, deren Länge du kennst${n===2?' – am besten quer zur ersten':' (z. B. eine bemaßte Wand)'}. Zum genauen Treffen mit zwei Fingern zoomen.`,'Abbrechen',cancelCalib); }
+  setBar(`<b>Referenzmaß ${n} von 2:</b> Tippe auf Anfang und Ende einer Strecke, deren Länge du kennst${n===2?' – am besten quer zur ersten':' (z. B. eine bemaßte Wand)'}. Zum genauen Treffen mit zwei Fingern zoomen.${underlay&&!underlay.vec&&n===1?' Steht das Foto schief, vorher unter Datei → Vorlage drehen.':''}`,'Abbrechen',cancelCalib); }
 function cancelCalib(){ calib=null; setBar(null); draw(); toast('Kalibrierung abgebrochen – die Vorlage ist nicht maßstäblich'); }
 function calibTap(w){ if(!calib)return; calib.pts.push(w); draw(); if(calib.pts.length<2)return;
   setTimeout(()=>{ const [a,b]=calib.pts; const v=window.prompt(`Referenzmaß ${calib.refs.length+1}: Wie lang ist diese Strecke in Zentimetern?`,'');
@@ -1625,13 +1647,13 @@ function calibTap(w){ if(!calib)return; calib.pts.push(w); draw(); if(calib.pts.
     if(L==null||!(L>0)){ draw(); if(v!=null)toast('Bitte eine Länge in cm eingeben, z. B. 365'); return; }
     if(dist(a,b)<1e-6){ draw(); toast('Die beiden Punkte liegen aufeinander – bitte erneut tippen'); return; }
     calib.refs.push({a,b,L}); if(calib.refs.length<2){ calibText(); draw(); } else finishCalib(); },60); }
-function finishCalib(){ const u=underlay, R=calib.refs.map(r=>{ const dx=(r.b.x-r.a.x)/u.sx, dy=(r.b.y-r.a.y)/u.sy; return {dx,dy,L:r.L,s:r.L/Math.hypot(dx,dy),ia:{x:(r.a.x-u.x)/u.sx,y:(r.a.y-u.y)/u.sy},a:r.a}; });
+function finishCalib(){ const u=underlay, R=calib.refs.map(r=>{ const ia=ulI(r.a), ib=ulI(r.b), dx=ib.x-ia.x, dy=ib.y-ia.y; return {dx,dy,L:r.L,s:r.L/Math.hypot(dx,dy),ia,a:r.a}; });
   const s1=R[0].s, s2=R[1].s, avg=(s1+s2)/2, dev=Math.abs(s1-s2)/avg; let nsx=avg, nsy=avg, note='';
   if(dev>0.01){ const a1=R[0].dx**2,b1=R[0].dy**2,a2=R[1].dx**2,b2=R[1].dy**2,c1=R[0].L**2,c2=R[1].L**2, det=a1*b2-a2*b1;
     const cond=Math.abs(det)/((a1+b1)*(a2+b2));
     if(cond>0.25){ const X=(c1*b2-c2*b1)/det, Y=(a1*c2-a2*c1)/det; if(X>0&&Y>0){ nsx=Math.sqrt(X); nsy=Math.sqrt(Y); note=` · Verzerrung ausgeglichen (waagerecht und senkrecht ${fmtNum(Math.round(Math.abs(nsx/nsy-1)*1000)/10)} % unterschiedlich skaliert)`; } }
     else note=` · Hinweis: die Referenzen weichen ${fmtNum(Math.round(dev*1000)/10)} % voneinander ab, Mittelwert verwendet`; }
-  const ia=R[0].ia; u.sx=nsx; u.sy=nsy; u.x=R[0].a.x-ia.x*nsx; u.y=R[0].a.y-ia.y*nsy; delete u.scaleN;
+  const ia=R[0].ia; u.sx=nsx; u.sy=nsy; u.x=0; u.y=0; const o=ulW(ia.x,ia.y); u.x=R[0].a.x-o.x; u.y=R[0].a.y-o.y; delete u.scaleN;
   calib=null; setBar(null); saveUnderlay(); draw(); if(note)toast('Vorlage kalibriert'+note); setTimeout(offerConvert,note?1600:0); }
 function toggleUlMove(on){ ulMove=on; updateUlUi(); if(on){ selection=null; buildPanel(); setBar('<b>Vorlage verschieben:</b> Mit einem Finger (oder der Maus) ziehen, um sie unter den Plan zu legen. Zoomen mit zwei Fingern.','Fertig',()=>toggleUlMove(false)); }
   else setBar(null); draw(); }
@@ -1703,7 +1725,18 @@ function exportPdf(){
   if(logoOn()){ const lh=10, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',rx-lw,fy-lh+0.5,lw,lh); rx-=lw+6; }catch(_){} }
   if(pick.sc){ const one=1000/pick.sc; const sx=rx-one; doc.setDrawColor(34,38,43); doc.setLineWidth(.3);
     doc.line(sx,fy-3,sx+one,fy-3); doc.line(sx,fy-4.5,sx,fy-3); doc.line(sx+one,fy-4.5,sx+one,fy-3); doc.text('1 m',sx+one/2,fy-5.5,{align:'center'}); }
-  saveFile(doc.output('blob'),planName()+'.pdf'); }
+  showPdfPreview(doc.output('blob'),planName()+'.pdf',`${pick.fmt.toUpperCase()} ${pick.o==='landscape'?'quer':'hoch'} · ${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich (Plan zu groß für A3 1:200)'}`); }
+let pdfPrev=null;
+async function showPdfPreview(blob,name,info){ pdfPrev={blob,name}; const ov=$('#pdfOverlay'), cv2=$('#pdfCanvas'), view=$('#pdfView');
+  $('#pdfInfo').textContent=name+' · '+info; $('#pdfWait').hidden=false; $('#pdfWait').textContent='Vorschau wird erstellt …'; cv2.hidden=true; view.classList.remove('zoom'); $('#pdfZoom').setAttribute('aria-pressed','false'); $('#pdfZoom').textContent='Vergrößern';
+  view.querySelectorAll('iframe').forEach(f=>f.remove()); ov.hidden=false; $('#pdfSave').focus();
+  try{ const lib=await loadPdfJs(); const d=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise; const page=await d.getPage(1);
+    const vp1=page.getViewport({scale:1}); const target=Math.min(3600,Math.max(1600,view.clientWidth*(window.devicePixelRatio||1)*2.2)); const vp=page.getViewport({scale:target/vp1.width});
+    cv2.width=Math.round(vp.width); cv2.height=Math.round(vp.height); const cx=cv2.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv2.width,cv2.height);
+    await page.render({canvasContext:cx,viewport:vp}).promise; if(pdfPrev&&pdfPrev.blob===blob){ cv2.hidden=false; $('#pdfWait').hidden=true; } }
+  catch(e){ console.warn('PDF-Vorschau',e); // Rückfall: Browser-eigene PDF-Anzeige
+    const fr=document.createElement('iframe'); fr.src=URL.createObjectURL(blob); fr.title='PDF-Vorschau'; fr.style.cssText='width:100%;height:100%;border:0;background:#fff'; $('#pdfWait').hidden=true; view.appendChild(fr); } }
+function closePdfPreview(){ $('#pdfOverlay').hidden=true; pdfPrev=null; }
 
 /* DXF: zeichnet die Möbelsymbole über einen aufzeichnenden Canvas-Kontext nach */
 /* PDF-Vektor-Kontext: setzt die Canvas-Befehle von renderPlan direkt in PDF-Pfade und Text um (Einheit: mm auf dem Blatt) */
@@ -1839,6 +1872,9 @@ $('#logoFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f)re
   rd.readAsDataURL(f); };
 loadLogo();
 const pnIn=$('#projName'); pnIn.oninput=()=>{ state.project=pnIn.value; save(); }; pnIn.onkeydown=e=>{ if(e.key==='Enter')pnIn.blur(); };
+$('#exPhoto').onclick=()=>{ closeEx(); const f=$('#photoFile'); f.value=''; f.click(); };
+$('#photoFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)importPlanFile(f); };
+document.querySelectorAll('[data-ulrot]').forEach(b=>b.onclick=()=>rotateUl(+b.dataset.ulrot));
 $('#exImport').onclick=()=>{ closeEx(); const f=$('#importFile'); f.value=''; f.click(); };
 $('#importFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)importPlanFile(f); };
 $('#ulOp').oninput=e=>{ if(!underlay)return; underlay.op=e.target.value/100; draw(); }; $('#ulOp').onchange=()=>saveUnderlay();
@@ -1852,6 +1888,12 @@ if(location.hash==='#test')window.__t={get view(){return view;},get ul(){return 
 $('#exSave').onclick=()=>{closeEx(); savePlanFile(false);}; $('#exSaveAs').onclick=()=>{closeEx(); savePlanFile(true);}; $('#exOpen').onclick=()=>{closeEx(); const f=$('#openFile'); f.value=''; f.click();};
 $('#openFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)openPlanFile(f); };
 $('#exPng').onclick=()=>{closeEx(); exportPng();}; $('#exPdf').onclick=()=>{closeEx(); exportPdf();}; $('#exDxf').onclick=()=>{closeEx(); exportDxf();};
+$('#pdfClose').onclick=closePdfPreview;
+$('#pdfSave').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name); };
+$('#pdfSaveAs').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name,true); };
+$('#pdfZoom').onclick=()=>{ const v=$('#pdfView'), on=!v.classList.contains('zoom'); v.classList.toggle('zoom',on); $('#pdfZoom').setAttribute('aria-pressed',on); $('#pdfZoom').textContent=on?'Ganze Seite':'Vergrößern'; };
+$('#pdfCanvas').ondblclick=()=>$('#pdfZoom').click();
+$('#pdfOverlay').addEventListener('pointerdown',e=>{ if(e.target.id==='pdfOverlay')closePdfPreview(); });
 $('#closeOverlay').onclick=()=>{$('#overlay').hidden=true;};
 $('#overlay').addEventListener('pointerdown',e=>{if(e.target.id==='overlay')$('#overlay').hidden=true;});
 
@@ -1860,6 +1902,7 @@ function closePopovers(){ let any=false;
   [['#settings','#settingsBtn'],['#exportMenu','#export'],['#clearMenu','#clearBtn'],['#library','#libBtn']].forEach(([m,b])=>{
     const el=$(m); if(!el.hidden){ el.hidden=true; any=true; } $(b).setAttribute('aria-expanded','false'); });
   if(!$('#overlay').hidden){ $('#overlay').hidden=true; any=true; }
+  if(!$('#pdfOverlay').hidden){ closePdfPreview(); any=true; }
   if(!sizeMenu.hidden){ sizeMenu.hidden=true; any=true; }
   $('#hint').hidden=true; // Hinweis für diese Sitzung ausblenden
   return any; }

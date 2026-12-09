@@ -33,10 +33,11 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
   - Steht im PDF ein Maßstab (z. B. „M 1:50“), wird er erkannt und auf Wunsch übernommen.
   - Sonst fragt die App zwei Referenzmaße ab: jeweils Anfang und Ende einer bekannten Strecke antippen und die Länge in cm eingeben – daraus wird der Maßstab berechnet (bei zwei Referenzen quer zueinander wird eine Verzerrung ausgeglichen).
   - Das PDF bleibt als blasse Vorlage darunter, damit man das Ergebnis abgleichen kann (Datei → Vorlage: Deckkraft, Verschieben, Neu kalibrieren, In Wände umwandeln, Aus-/Einblenden, Entfernen). Die Vorlage wird nicht exportiert.
-  - Gescannte PDFs und Bilder (PNG/JPG) enthalten keine Linien-Daten: Sie werden kalibriert als Vorlage eingefügt, die Wände zeichnet man darauf nach.
+  - Gescannte PDFs enthalten keine Linien-Daten: Sie werden kalibriert als Vorlage eingefügt, die Wände zeichnet man darauf nach.
+- Foto / Bild importieren (Datei → Projekt): JPEG, PNG oder direkt ein Foto der Kamera als Vorlage; Kalibrierung über 2 Referenzmaße, Vorlage in 90°- und ½°-Schritten drehbar.
   - Möbel und Einrichtung aus dem PDF werden nicht übernommen (nur als Vorlage sichtbar).
 - Logo im Export: GE-Logo (`ge-logo.png`) unten rechts in Bild und PDF; abschaltbar oder über „Ändern …“ durch ein eigenes Logo ersetzbar
-- Export als Bild (PNG), maßstäbliches PDF als Vektorgrafik (1:50/1:100/1:200; gestochen scharf, kleine Datei; Raumnamen, Flächen und Möbelbezeichnungen inklusive) und CAD-Datei (DXF, mm, mit Layern)
+- Export als Bild (PNG), maßstäbliches PDF als Vektorgrafik mit Vorschau vor dem Speichern (1:50/1:100/1:200; gestochen scharf, kleine Datei; Raumnamen, Flächen und Möbelbezeichnungen inklusive) und CAD-Datei (DXF, mm, mit Layern)
 - Alles löschen (Papierkorb oben rechts, mit Rückfrage), Rückgängig/Wiederholen, automatisches Speichern im Browser
 
 ## Bedienung
