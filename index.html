@@ -111,6 +111,11 @@ button,select,input{font:inherit;color:var(--ink)}
 .projfield{display:grid;gap:5px;margin:2px 0 4px}
 .projfield label{color:var(--muted);font-size:13px}
 .projfield input{font-size:16px;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--sheet);color:var(--ink);padding:0 10px;width:100%;box-sizing:border-box;font-family:var(--f-ui)}
+.logorow{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.logorow .toggle{flex:1}
+.logorow img{width:28px;height:28px;object-fit:contain}
+.logorow img:not([src]){display:none}
+.logorow .btn.small{min-height:34px;padding:0 10px;font-size:13px;border:1px solid var(--line);background:var(--sheet);border-radius:8px}
 .unit{position:relative}
 .unit::after{content:attr(data-u);position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:12px;pointer-events:none}
 .unit input{padding-right:34px}
@@ -209,6 +214,7 @@ button,select,input{font:inherit;color:var(--ink)}
   <div class="settings" id="exportMenu" hidden>
     <strong>Projekt</strong>
     <div class="projfield"><label for="projName">Projektname (optional) – erscheint in Bild, PDF und CAD</label><input id="projName" type="text" enterkeyhint="done" autocomplete="off" placeholder="z. B. Praxis Müller, CT-Raum"></div>
+    <div class="logorow"><label class="toggle" for="logoOn"><input type="checkbox" id="logoOn"> Logo im Export</label><img id="logoPrev" alt=""><button class="btn small" id="logoPick" type="button">Ändern …</button><input type="file" id="logoFile" accept="image/*" hidden></div>
     <button class="btn menu" id="exSave"><b>Speichern</b><span>Plan als .json – später weiterbearbeiten</span></button>
     <button class="btn menu" id="exSaveAs"><b>Speichern unter …</b><span>Ort und Dateinamen selbst wählen</span></button>
     <button class="btn menu" id="exOpen"><b>Öffnen</b><span>Gespeicherten Plan (.json) laden</span></button>
@@ -1307,6 +1313,11 @@ $('#clearYes').onclick=()=>{ clearMenu.hidden=true; clearBtn.setAttribute('aria-
   checkpoint(); state={nodes:[],walls:[],rooms:[],items:[]}; selection=null; view.s=.9; view.ox=VW/2; view.oy=VH/2; commitUI(); toast('Alles gelöscht – „Rückgängig“ holt den Plan zurück'); };
 /* ---------- Export ---------- */
 function stamp(){ return new Date().toISOString().slice(0,10); }
+let logoImg=null;
+function setLogo(url){ if(!url){ logoImg=null; $('#logoPrev').removeAttribute('src'); return; } const im=new Image(); im.onload=()=>{ logoImg=im; $('#logoPrev').src=url; }; im.onerror=()=>{ logoImg=null; }; im.src=url; }
+function loadLogo(){ if(settings.logoData){ setLogo(settings.logoData); return; }
+  fetch('ge-logo.png').then(r=>r.ok?r.blob():null).then(b=>{ if(!b)return; const rd=new FileReader(); rd.onload=()=>setLogo(rd.result); rd.readAsDataURL(b); }).catch(()=>{}); }
+function logoOn(){ return settings.logoOn!==false&&logoImg; }
 function projName(){ return (state.project||'').trim(); }
 function planName(){ const n=projName().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/ß/g,'ss').replace(/[^A-Za-z0-9 _.-]+/g,' ').trim().replace(/\s+/g,'-').replace(/-+/g,'-').slice(0,60); return (n?n+'-':'')+'grundriss-'+stamp(); }
 function renderImage(maxPx,pxPerCm,ui=1){ const b=bounds(); const pad=60;
@@ -1348,10 +1359,11 @@ function openPlanFile(file){
   rd.onerror=()=>toast('Datei konnte nicht gelesen werden. Bitte erneut versuchen.');
   rd.readAsText(file); }
 function exportPng(){ const b0=bounds(), mx=Math.max(b0.x1-b0.x0,b0.y1-b0.y0)+120, sc0=Math.min(2,2400/mx), ui=Math.max(1.6,mx*sc0/1100);
-  const {canvas:pc,W,H}=renderImage(2400,0,ui); const pn=projName(), fh=Math.round((pn?62:36)*ui);
+  const {canvas:pc,W,H}=renderImage(2400,0,ui); const pn=projName(), lg=logoOn(), fh=Math.round((pn||lg?62:36)*ui);
   const oc=document.createElement('canvas'); oc.width=W; oc.height=H+fh; const c=oc.getContext('2d');
   c.fillStyle='#fff'; c.fillRect(0,0,W,H+fh); c.drawImage(pc,0,0); c.setTransform(ui,0,0,ui,0,0); c.textAlign='left'; c.textBaseline='alphabetic';
   const by=(H+fh)/ui; c.strokeStyle='#c8ccd1'; c.lineWidth=1; c.beginPath(); c.moveTo(16,H/ui+4); c.lineTo(W/ui-16,H/ui+4); c.stroke();
+  if(lg){ const lh=46, lw=lh*logoImg.width/logoImg.height; c.drawImage(logoImg,W/ui-16-lw,by-lh-8,lw,lh); }
   if(pn){ c.font=`600 20px ${fontUi}`; c.fillStyle='#111417'; c.fillText(pn,16,by-34); }
   c.font=`500 13px ${fontNum}`; c.fillStyle='#2e3339'; c.fillText(`Grundriss · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'} · ${new Date().toLocaleDateString('de-DE')}`,16,by-12);
   $('#exportImg').src=oc.toDataURL('image/png'); $('#overlay').hidden=false; }
@@ -1374,7 +1386,9 @@ function exportPdf(){
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(106,112,120);
   const area=state.rooms.reduce((s,r)=>s+roomArea(r),0);
   doc.text(`${pn?'Grundriss · ':''}${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich'} · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'}${area?` · Fläche gesamt ${fmtArea(area)}`:''} · ${new Date().toLocaleDateString('de-DE')}`,tx,fy-3);
-  if(pick.sc){ const one=1000/pick.sc; const sx=pick.pw-margin-one; doc.setDrawColor(34,38,43); doc.setLineWidth(.3);
+  let rx=pick.pw-margin;
+  if(logoOn()){ const lh=10, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',rx-lw,fy-lh+0.5,lw,lh); rx-=lw+6; }catch(_){} }
+  if(pick.sc){ const one=1000/pick.sc; const sx=rx-one; doc.setDrawColor(34,38,43); doc.setLineWidth(.3);
     doc.line(sx,fy-3,sx+one,fy-3); doc.line(sx,fy-4.5,sx,fy-3); doc.line(sx+one,fy-4.5,sx+one,fy-3); doc.text('1 m',sx+one/2,fy-5.5,{align:'center'}); }
   saveFile(doc.output('blob'),planName()+'.pdf'); }
 
@@ -1447,8 +1461,16 @@ function exportDxf(){
   saveFile(new Blob([out.join('\r\n')+'\r\n'],{type:'application/dxf'}),planName()+'.dxf'); }
 const exMenu=$('#exportMenu'), exBtn=$('#export');
 exBtn.onclick=()=>{ exMenu.hidden=!exMenu.hidden; exBtn.setAttribute('aria-expanded',!exMenu.hidden);
-  if(!exMenu.hidden){ $('#projName').value=state.project||''; const empty=!bounds(); ['#exSave','#exSaveAs','#exPng','#exPdf','#exDxf'].forEach(q=>$(q).disabled=empty); $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
+  if(!exMenu.hidden){ $('#projName').value=state.project||''; $('#logoOn').checked=settings.logoOn!==false; $('#logoOn').disabled=!logoImg; const empty=!bounds(); ['#exSave','#exSaveAs','#exPng','#exPdf','#exDxf'].forEach(q=>$(q).disabled=empty); $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
 const closeEx=()=>{exMenu.hidden=true; exBtn.setAttribute('aria-expanded','false'); buildPanel();};
+$('#logoOn').onchange=e=>{ settings.logoOn=e.target.checked; save(); };
+$('#logoPick').onclick=()=>{ const f=$('#logoFile'); f.value=''; f.click(); };
+$('#logoFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f)return; const rd=new FileReader();
+  rd.onload=()=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,400/Math.max(im.width,im.height)); const cv=document.createElement('canvas'); cv.width=Math.round(im.width*k); cv.height=Math.round(im.height*k);
+      cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); settings.logoData=cv.toDataURL('image/png'); settings.logoOn=true; $('#logoOn').checked=true; save(); setLogo(settings.logoData); toast('Logo übernommen'); };
+    im.onerror=()=>toast('Bild konnte nicht gelesen werden. Bitte PNG oder JPG wählen.'); im.src=rd.result; };
+  rd.readAsDataURL(f); };
+loadLogo();
 const pnIn=$('#projName'); pnIn.oninput=()=>{ state.project=pnIn.value; save(); }; pnIn.onkeydown=e=>{ if(e.key==='Enter')pnIn.blur(); };
 $('#exSave').onclick=()=>{closeEx(); savePlanFile(false);}; $('#exSaveAs').onclick=()=>{closeEx(); savePlanFile(true);}; $('#exOpen').onclick=()=>{closeEx(); const f=$('#openFile'); f.value=''; f.click();};
 $('#openFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)openPlanFile(f); };
