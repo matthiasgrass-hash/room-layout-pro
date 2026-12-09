@@ -335,15 +335,21 @@ function load(){
 function save(){
   try{localStorage.setItem('grundriss.v1',JSON.stringify({state,settings}));}catch(e){}
 }
-function checkpoint(){
+let opPending=false;
+function checkpoint(){ opPending=true;
   undoStack.push(JSON.stringify(state)); if(undoStack.length>120)undoStack.shift(); redoStack=[];
   if(state.example){state.example=false;}
   updateUndo();
 }
 function updateUndo(){ $('#undo').disabled=!undoStack.length; $('#redo').disabled=!redoStack.length; }
-function undo(){ if(!undoStack.length)return; redoStack.push(JSON.stringify(state)); state=JSON.parse(undoStack.pop()); validateSel(); commitUI(); }
-function redo(){ if(!redoStack.length)return; undoStack.push(JSON.stringify(state)); state=JSON.parse(redoStack.pop()); validateSel(); commitUI(); }
-function commitUI(){ planarize(); save(); updateUndo(); buildPanel(); draw(); }
+function undo(){ if(!undoStack.length)return; opPending=false; redoStack.push(JSON.stringify(state)); state=JSON.parse(undoStack.pop()); validateSel(); commitUI(); }
+function redo(){ if(!redoStack.length)return; opPending=false; undoStack.push(JSON.stringify(state)); state=JSON.parse(redoStack.pop()); validateSel(); commitUI(); }
+function commitUI(){ planarize(); const v=lockViolation();
+  if(v&&opPending&&undoStack.length){ state=JSON.parse(undoStack.pop()); validateSel(); toast('🔒 Festgestelltes Maß ('+fmtLen(v.lockLen)+') würde sich ändern – Schritt nicht ausgeführt'); }
+  opPending=false; save(); updateUndo(); buildPanel(); draw(); }
+// Festgestellte Maße: Wand behält ihre Länge (lockLen = Achslänge beim Feststellen)
+function lockViolation(){ return state.walls.find(w=>w.lockLen!=null&&Math.abs(wallLen(w)-w.lockLen)>0.2)||null; }
+function setLock(w,on){ if(on)w.lockLen=Math.round(wallLen(w)*10)/10; else delete w.lockLen; }
 // Liegt eine Ecke mitten auf einer anderen Wand (z. B. überlappende Wände), wird die Wand dort geteilt; doppelte Stücke werden eins
 function planarize(){ let ch=false;
   for(let guard=0;guard<200;guard++){ let did=false;
@@ -393,7 +399,7 @@ function getNode(x,y){ const n=state.nodes.find(n=>Math.hypot(n.x-x,n.y-y)<1); i
 function addWall(a,b,t){ if(a===b)return null; let w=state.walls.find(w=>(w.a===a&&w.b===b)||(w.a===b&&w.b===a)); if(w)return w;
   w={id:nid('w'),a,b,t}; state.walls.push(w); return w; }
 function splitWall(w,p){ // neuen Knoten auf der Wand einfügen
-  const n=getNode(p.x,p.y); const b=w.b; w.b=n.id; addWall(n.id,b,w.t);
+  const n=getNode(p.x,p.y); const b=w.b; w.b=n.id; const nw=addWall(n.id,b,w.t); if(w.lockLen!=null){ w.lockLen=Math.round(wallLen(w)*10)/10; if(nw)nw.lockLen=Math.round(wallLen(nw)*10)/10; }
   state.rooms.forEach(r=>{for(let i=0;i<r.nodes.length;i++){const x=r.nodes[i],y=r.nodes[(i+1)%r.nodes.length];
     if((x===w.a&&y===b)||(x===b&&y===w.a)){r.nodes.splice(i+1,0,n.id);break;}}});
   return n; }
@@ -566,7 +572,9 @@ function renderPlan(c,P,s,opts={}){
     c.save(); c.translate(tx,ty); c.rotate(ang); c.font=`500 ${11.5*px}px ${fontNum}`; const t=fmtLen(dispLen(w));
     if(!opts.export){ const tw=c.measureText(t).width; dimHits.push({w,x:tx,y:ty,ang,hw:Math.max(tw/2+8*px,24*px),hh:16*px}); }
     c.lineWidth=3*px; c.strokeStyle=P.paper; c.lineJoin='round'; c.strokeText(t,0,0);
-    c.fillStyle=(!opts.export&&selGrp.has(w.id))?P.accent:P.muted; c.fillText(t,0,0); c.restore(); });
+    c.fillStyle=(!opts.export&&selGrp.has(w.id))?P.accent:P.muted; c.fillText(t,0,0);
+    if(w.lockLen!=null&&!opts.export){ const x0=c.measureText(t).width/2+5*px; c.fillRect(x0,-1*px,7*px,5.5*px); c.beginPath(); c.arc(x0+3.5*px,-1*px,2.3*px,Math.PI,0); c.lineWidth=1.3*px; c.strokeStyle=c.fillStyle; c.stroke(); }
+    c.restore(); });
   // Lichtes Maß an Türen und Durchgängen
   state.items.forEach(it=>{ const k=CAT[it.type]?.k; if(!OPENING[k])return; if(it.w*s<28)return;
     const a=it.rot*Math.PI/180, wt=it.wt||24, off=wt/2+10*px; let sg=(it.fy||1);
@@ -879,7 +887,10 @@ cv.addEventListener('pointermove',e=>{
         const Lr=Math.round(L); w={x:o.x+Math.cos(sa)*Lr,y:o.y+Math.sin(sa)*Lr};
         wallsAt(n.id).forEach(wl=>{ if(wl.id===gesture.wall.id)return; const q=node(wl.a===n.id?wl.b:wl.a); if(Math.abs(w.x-q.x)<thr)w.x=q.x; if(Math.abs(w.y-q.y)<thr)w.y=q.y; }); }
       else { wallsAt(n.id).forEach(wl=>{const o=node(wl.a===n.id?wl.b:wl.a); if(Math.abs(w.x-o.x)<thr)w.x=o.x; if(Math.abs(w.y-o.y)<thr)w.y=o.y;}); }
-      moveNode(n,Math.round(w.x*10)/10,Math.round(w.y*10)/10); gesture.merge=other;
+      if(gesture.wall&&gesture.wall.lockLen!=null){ const o=gesture.fixed, L=Math.hypot(w.x-o.x,w.y-o.y)||1; w={x:o.x+(w.x-o.x)/L*gesture.wall.lockLen,y:o.y+(w.y-o.y)/L*gesture.wall.lockLen}; other=null; }
+      const prev={x:n.x,y:n.y}; moveNode(n,Math.round(w.x*10)/10,Math.round(w.y*10)/10);
+      if(state.walls.some(x=>x.lockLen!=null&&Math.abs(wallLen(x)-x.lockLen)>0.25)){ moveNode(n,prev.x,prev.y); dragHint={x:n.x,y:n.y,t:'🔒 festgestelltes Maß'}; draw(); break; }
+      gesture.merge=other;
       if(gesture.wall){ const o=gesture.fixed; const ang=((Math.round(Math.atan2(-(n.y-o.y),n.x-o.x)/deg)%360)+360)%360;
         dragHint={x:n.x,y:n.y,t:fmtLen(dispLen(gesture.wall))+' · '+ang+'°'}; }
       else { const ws=wallsAt(n.id); dragHint=ws.length?{x:n.x,y:n.y,t:ws.map(x=>fmtLen(dispLen(x))).join(' · ')}:null; }
@@ -891,7 +902,8 @@ cv.addEventListener('pointermove',e=>{
     case 'wall':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; gesture.mv=makeWallMover(gesture.w,settings.wholeSide); gesture.p0=toW(gesture.start.x,gesture.start.y); }
       const w=toW(p.x,p.y), mv=gesture.mv; let K=Math.round((w.x-gesture.p0.x)*mv.nx+(w.y-gesture.p0.y)*mv.ny);
       const sn=mv.snap(K,12*px); if(sn!=null)K=sn;
-      mv.apply(K); dragHint={x:w.x,y:w.y,t:'↔ '+fmtNum(Math.abs(K))+' cm'+(sn!=null?' · bündig':'')}; draw(); break;}
+      mv.apply(K); if(lockViolation()){ mv.apply(gesture.goodK||0); dragHint={x:w.x,y:w.y,t:'🔒 festgestelltes Maß'}; draw(); break; } gesture.goodK=K;
+      dragHint={x:w.x,y:w.y,t:'↔ '+fmtNum(Math.abs(K))+' cm'+(sn!=null?' · bündig':'')}; draw(); break;}
   }
 });
 function endPointer(e){
@@ -1098,7 +1110,7 @@ function mergeTargets(w){ const out=[]; [w.a,w.b].forEach(id=>{ const ws=wallsAt
     if(Math.abs(cr)<0.02&&dt<0)out.push({id,o}); }); return out; }
 function mergeWall(w){ let n=0; for(let g=0;g<20;g++){ const m=mergeTargets(w)[0]; if(!m)break; const far=m.o.a===m.id?m.o.b:m.o.a;
     if(state.walls.some(x=>x!==w&&x!==m.o&&((x.a===far&&x.b===(w.a===m.id?w.b:w.a))||(x.b===far&&x.a===(w.a===m.id?w.b:w.a)))))break;
-    if(w.a===m.id)w.a=far; else w.b=far; w.t=Math.max(w.t,m.o.t); state.walls=state.walls.filter(x=>x!==m.o);
+    const lk=w.lockLen!=null||m.o.lockLen!=null; if(w.a===m.id)w.a=far; else w.b=far; w.t=Math.max(w.t,m.o.t); if(lk)w.lockLen=Math.round(wallLen(w)*10)/10; state.walls=state.walls.filter(x=>x!==m.o);
     state.rooms.forEach(r=>{ r.nodes=r.nodes.filter(id=>id!==m.id); }); state.nodes=state.nodes.filter(x=>x.id!==m.id); n++; }
   cleanup(); return n; }
 function moveRoom(r,dx,dy){ r.nodes.forEach(id=>{const n=node(id); n.x+=dx; n.y+=dy;}); }
@@ -1123,7 +1135,8 @@ function buildPanel(onlyValues){
   if(selection.type==='wall'){ const w=wallById(selection.id); if(!w){panel.hidden=true;return;}
     const ang=((Math.round(Math.atan2(-(node(w.b).y-node(w.a).y),node(w.b).x-node(w.a).x)/deg)%360)+360)%360;
     h=`<h2>Wand <small>${mlabel}</small></h2>
-    <div class="row"><label for="p_len">Länge</label><div class="unit" data-u="cm"><input id="p_len" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(dispLen(w))}"></div></div>
+    <div class="row"><label for="p_len">Länge</label><div class="unit" data-u="cm"><input id="p_len" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(dispLen(w))}"${w.lockLen!=null?' disabled':''}></div></div>
+    <div class="actions"><button class="btn${w.lockLen!=null?' on':''}" id="p_lock" aria-pressed="${w.lockLen!=null}">${w.lockLen!=null?'🔒 Maß festgestellt – lösen':'🔓 Maß feststellen'}</button></div>
     ${chainOf(w).walls.length>1?`<div class="row"><label for="p_side">Gesamte Seite</label><div class="unit" data-u="cm"><input id="p_side" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(chainDispLen(chainOf(w)))}"></div></div>`:''}
     <label class="toggle" for="p_stretch"><input type="checkbox" id="p_stretch"${settings.stretch!==false?' checked':''}> Gegenüberliegende Wand mitziehen</label>
     <div class="row"><label for="p_anchor">Fester Punkt</label><select id="p_anchor"><option value="a">Anfang (●)</option><option value="b">Ende (○)</option><option value="m">Mitte</option></select></div>
@@ -1149,6 +1162,7 @@ function buildPanel(onlyValues){
       <div class="row"><label for="p_rh">Tiefe</label><div class="unit" data-u="cm"><input id="p_rh" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(d.h)}"></div></div>`;}
     else{ h+=`<div class="note">Wandlängen</div><div class="walllist">${roomWalls(r).map((w,i)=>`<div class="row"><label for="p_w${i}">Wand ${i+1}</label><div class="unit" data-u="cm"><input id="p_w${i}" data-wall="${w.id}" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(dispLen(w))}"></div></div>`).join('')}</div>`; }
     h+=`<div class="actions"><button class="btn" id="p_rrl" aria-label="Raum 90 Grad links drehen">↺ 90°</button><button class="btn" id="p_rrr" aria-label="Raum 90 Grad rechts drehen">↻ 90°</button><button class="btn" id="p_mir">Spiegeln</button></div>
+    ${(()=>{ const ws=roomWalls(r), all=ws.length&&ws.every(x=>x.lockLen!=null); return `<div class="actions"><button class="btn" id="p_rlock">${all?'🔒 Alle Maße lösen':'🔓 Alle Wandmaße feststellen'}</button></div>`; })()}
     ${isDocked(r)?`<div class="actions"><button class="btn" data-detach="${r.id}">Vom Nachbarraum lösen</button></div>`:''}
     <div class="note">Raum ist ausgewählt: mit Stift oder Finger hineintippen und ziehen, um ihn zu verschieben.</div>
     <div class="actions"><button class="btn del" id="p_del">Raum löschen</button></div>`;
@@ -1175,6 +1189,7 @@ function wirePanel(){
   panel.querySelectorAll('[data-detach]').forEach(b=>b.onclick=()=>{ const r=roomById(b.dataset.detach); if(!r)return; checkpoint();
     if(detachRoom(r)){ selection={type:'room',id:r.id}; commitUI(); toast('Raum gelöst – jetzt einzeln verschiebbar'); } });
   if(selection.type==='wall'){ const w=wallById(selection.id); const anc=$('#p_anchor'); anc.value=anchorPref; anc.onchange=()=>{anchorPref=anc.value;};
+    $('#p_lock').onclick=()=>{ checkpoint(); setLock(w,w.lockLen==null); commitUI(); toast(w.lockLen!=null?'Maß festgestellt – Länge bleibt beim Verschieben gleich':'Maß gelöst'); };
     onCommit($('#p_len'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); setWallLength(w,x,anchorPref); commitUI();});
     onCommit($('#p_side'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); setSideLength(w,x,anchorPref); commitUI();});
     $('#p_stretch').onchange=e=>{ settings.stretch=e.target.checked; save(); };
@@ -1190,6 +1205,7 @@ function wirePanel(){
   if(selection.type==='room'){ const r=roomById(selection.id);
     onCommit($('#p_name'),v=>{checkpoint(); r.name=v.trim()||r.name; commitUI();});
     $('#p_rrl').onclick=()=>{checkpoint(); rotateRoom(r,-1); commitUI();}; $('#p_rrr').onclick=()=>{checkpoint(); rotateRoom(r,1); commitUI();};
+    $('#p_rlock').onclick=()=>{ const ws=roomWalls(r), all=ws.every(x=>x.lockLen!=null); checkpoint(); ws.forEach(x=>setLock(x,!all)); commitUI(); toast(all?'Maße gelöst':'Alle Wandmaße des Raums festgestellt'); };
     $('#p_mir').onclick=()=>{checkpoint(); mirrorRoom(r); commitUI();};
     wireSwatches(r); $('#p_pat').onchange=e=>{ checkpoint(); r.pattern=e.target.value||null; commitUI(); };
     onCommit($('#p_rw'),v=>{const x=num(v); if(x==null||x<=10){buildPanel();return;} checkpoint(); setRectSize(r,x,null); commitUI();});
@@ -1384,7 +1400,7 @@ function openDimEditor(w,label,side){
   if(label&&label.op){ closePopovers(); dimOp=label.op; dimWall=null; dimCancel=false; const sx=label.x*view.s+view.ox, sy=label.y*view.s+view.oy;
     dimEdit.style.left=Math.max(70,Math.min(VW-70,sx))+'px'; dimEdit.style.top=Math.max(80,Math.min(VH-40,sy))+'px';
     const os=openingStops(dimOp.it); dimEdit.value=fmtNum(dimOp.which==='A'?os.eL-os.left:os.right-os.eR); dimEdit.hidden=false; dimEdit.focus(); dimEdit.select(); return; }
-  dimOp=null; dimSide=!!side; closePopovers(); selection={type:'wall',id:w.id}; buildPanel(); draw();
+  dimOp=null; if(!side&&w.lockLen!=null){ toast('🔒 Maß ist festgestellt – im Wand-Fenster lösen'); selection={type:'wall',id:w.id}; buildPanel(); draw(); return; } dimSide=!!side; closePopovers(); selection={type:'wall',id:w.id}; buildPanel(); draw();
   const L=label||dimHits.find(d=>d.w.id===w.id); const sx=L.x*view.s+view.ox, sy=L.y*view.s+view.oy;
   dimWall=w; dimCancel=false; dimEdit.style.left=Math.max(70,Math.min(VW-70,sx))+'px'; dimEdit.style.top=Math.max(80,Math.min(VH-40,sy))+'px';
   dimEdit.value=fmtNum(dimSide?chainDispLen(chainOf(w)):dispLen(w)); dimEdit.hidden=false; dimEdit.focus(); dimEdit.select(); }
