@@ -1107,6 +1107,14 @@ function stretchSpan(S,E,ux,uy,newC,anchor,exclWalls){
   const comp=component(S.id), moved=new Map(); const eps=2;
   const shift=(cond,amt)=>state.nodes.forEach(n=>{ if(comp.has(n.id)&&cond(t(n))){ const v=moved.get(n.id)||0; moved.set(n.id,v+amt); } });
   if(anchor==='a')shift(v=>v>=tE-eps,delta); else if(anchor==='b')shift(v=>v<=tS+eps,-delta); else { shift(v=>v>=tE-eps,delta/2); shift(v=>v<=tS+eps,-delta/2); }
+  // Festgestellte Wände behalten ihre Länge: sie werden nur starr mitgenommen oder bleiben stehen (die Gegenseite ändert sich dann nicht)
+  const fixed=new Set([S.id,E.id]), mv=id=>moved.get(id)||0; let pinned=0;
+  const locked=state.walls.filter(w=>w.lockLen!=null&&comp.has(w.a)&&!(exclWalls||[]).includes(w));
+  for(let g=0;g<500;g++){
+    const w=locked.find(w=>fixed.has(w.a)!==fixed.has(w.b)); // starr mit der festen Seite mitnehmen
+    if(w){ const [f,o]=fixed.has(w.a)?[w.a,w.b]:[w.b,w.a]; const v=mv(f); if(v)moved.set(o,v); else moved.delete(o); fixed.add(o); continue; }
+    const x=locked.find(w=>!fixed.has(w.a)&&Math.abs(mv(w.a)-mv(w.b))>1e-6); if(!x)break; // sonst stehen lassen
+    moved.delete(x.a); moved.delete(x.b); fixed.add(x.a); fixed.add(x.b); pinned++; }
   // Möbel hinter der bewegten Linie wandern mit
   const tItem=it=>(it.x-S.x)*ux+(it.y-S.y)*uy; const vNode=[...comp].map(node).filter(Boolean);
   const nx_=-uy, ny_=ux, perp=p=>(p.x-S.x)*nx_+(p.y-S.y)*ny_; const pMin=Math.min(...vNode.map(perp))-50, pMax=Math.max(...vNode.map(perp))+50;
@@ -1116,19 +1124,19 @@ function stretchSpan(S,E,ux,uy,newC,anchor,exclWalls){
   // Türen/Fenster auf Wänden, deren beide Enden gleich weit wandern, mitnehmen
   state.items.forEach(it=>{ if(!OPENING[CAT[it.type]?.k])return; const w=state.walls.find(w=>distSeg(it,node(w.a),node(w.b))<=w.t/2+3); if(!w)return;
     const da=moved.get(w.a), db=moved.get(w.b); if(da!=null&&db!=null&&Math.abs(da-db)<1e-6){ it.x+=ux*da; it.y+=uy*da; } });
-  moved.forEach((v,id)=>{ const n=node(id); n.x=Math.round((n.x+ux*v)*10)/10; n.y=Math.round((n.y+uy*v)*10)/10; }); }
+  moved.forEach((v,id)=>{ const n=node(id); n.x=Math.round((n.x+ux*v)*10)/10; n.y=Math.round((n.y+uy*v)*10)/10; }); return pinned; }
 function setWallLength(w,target,anchor){
   const a=node(w.a),b=node(w.b); let L=dist(a,b); if(L<.01)return;
   let c=target; if(settings.measure==='inner')c=target+endCorr(w,w.a)+endCorr(w,w.b);
   const ux=(b.x-a.x)/L,uy=(b.y-a.y)/L;
-  if(settings.stretch!==false){ stretchSpan(a,b,ux,uy,c,anchor); return; }
+  if(settings.stretch!==false){ return stretchSpan(a,b,ux,uy,c,anchor,[w]); }
   if(anchor==='a'){b.x=a.x+ux*c;b.y=a.y+uy*c;}
   else if(anchor==='b'){a.x=b.x-ux*c;a.y=b.y-uy*c;}
   else {const mx=(a.x+b.x)/2,my=(a.y+b.y)/2; a.x=mx-ux*c/2;a.y=my-uy*c/2;b.x=mx+ux*c/2;b.y=my+uy*c/2;}
   [a,b].forEach(n=>{n.x=Math.round(n.x*10)/10;n.y=Math.round(n.y*10)/10;});
 }
 function setSideLength(w,target,anchor){ const ch=chainOf(w); let c=target; if(settings.measure==='inner')c=target+corrAt(ch.S,ch.walls)+corrAt(ch.E,ch.walls);
-  stretchSpan(ch.S,ch.E,ch.ux,ch.uy,c,anchor); }
+  return stretchSpan(ch.S,ch.E,ch.ux,ch.uy,c,anchor,ch.walls); }
 function setRectSize(r,Wd,Hd){
   const P=roomPoly(r), t=settings.measure==='inner'?roomT(r):0;
   const xs=P.map(p=>p.x),ys=P.map(p=>p.y); const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
@@ -1304,8 +1312,8 @@ function wirePanel(){
     if(detachRoom(r)){ selection={type:'room',id:r.id}; commitUI(); toast('Raum gelöst – jetzt einzeln verschiebbar'); } });
   if(selection.type==='wall'){ const w=wallById(selection.id); const anc=$('#p_anchor'); anc.value=anchorPref; anc.onchange=()=>{anchorPref=anc.value;};
     $('#p_lock').onclick=()=>{ checkpoint(); setLock(w,w.lockLen==null); commitUI(); toast(w.lockLen!=null?'Maß festgestellt – Länge bleibt beim Verschieben gleich':'Maß gelöst'); };
-    onCommit($('#p_len'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); setWallLength(w,x,anchorPref); commitUI();});
-    onCommit($('#p_side'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); setSideLength(w,x,anchorPref); commitUI();});
+    onCommit($('#p_len'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); const pn=setWallLength(w,x,anchorPref); const nb=undoStack.length; commitUI(); if(pn&&undoStack.length>=nb)toast('🔒 Festgestellte Gegenseite bleibt unverändert');});
+    onCommit($('#p_side'),v=>{const x=num(v); if(x==null||x<=1){buildPanel();return;} checkpoint(); const pn=setSideLength(w,x,anchorPref); const nb=undoStack.length; commitUI(); if(pn&&undoStack.length>=nb)toast('🔒 Festgestellte Gegenseite bleibt unverändert');});
     $('#p_stretch').onchange=e=>{ settings.stretch=e.target.checked; save(); };
     const shift=sign=>{ const x=num($('#p_shift').value)||10; checkpoint(); makeWallMover(w,settings.wholeSide).apply(x*sign); commitUI(); };
     $('#p_whole').onchange=e=>{ settings.wholeSide=e.target.checked; save(); };
@@ -1934,7 +1942,7 @@ function closeDimEditor(apply){ if(dimEdit.hidden)return;
     checkpoint(); setOpeningGap(op.it,op.which,x); selection={type:'item',id:op.it.id}; commitUI(); return; }
   const w=dimWall; dimEdit.hidden=true; dimWall=null;
   if(!apply||!w||!wallById(w.id))return; const x=num(dimEdit.value); const cur=dimSide?chainDispLen(chainOf(w)):dispLen(w); if(x==null||x<=1||Math.abs(x-cur)<.05)return;
-  checkpoint(); if(dimSide)setSideLength(w,x,anchorPref); else setWallLength(w,x,anchorPref); commitUI(); toast(settings.stretch!==false?'Maß geändert – Gegenseite mitgezogen':'Maß geändert'); }
+  checkpoint(); const pn=dimSide?setSideLength(w,x,anchorPref):setWallLength(w,x,anchorPref); const nb=undoStack.length; commitUI(); if(undoStack.length<nb)return; toast(pn?'Maß geändert – 🔒 festgestellte Gegenseite bleibt unverändert':settings.stretch!==false?'Maß geändert – Gegenseite mitgezogen':'Maß geändert'); }
 dimEdit.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault(); closeDimEditor(true);} if(e.key==='Escape'){e.preventDefault(); dimCancel=true; closeDimEditor(false);} });
 dimEdit.addEventListener('blur',()=>closeDimEditor(!dimCancel));
 
