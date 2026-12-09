@@ -379,6 +379,8 @@ function endCorr(w,nodeId){ // halbe Dicke der anschließenden Wände
   let m=0; wallsAt(nodeId).forEach(o=>{if(o.id!==w.id)m=Math.max(m,o.t);}); return m/2;
 }
 function dispLen(w){ const L=wallLen(w); return settings.measure==='inner'? L-endCorr(w,w.a)-endCorr(w,w.b) : L; }
+const ROOM_NAMES=['Untersuchungsraum','Bedienraum','Technikraum','Arztzimmer','Warten','Umkleide'];
+function roomLabelPos(r){ const c=centroid(roomPoly(r)); return {x:c.x+(r.lx||0),y:c.y+(r.ly||0)}; }
 function roomPoly(r){return r.nodes.map(node).filter(Boolean);}
 function polyArea(P){let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p.x*q.y-q.x*p.y;}return a/2;}
 function polyPerim(P){let s=0;for(let i=0;i<P.length;i++)s+=dist(P[i],P[(i+1)%P.length]);return s;}
@@ -617,7 +619,9 @@ function renderPlan(c,P,s,opts={}){
     c.fillStyle=P.paper; c.fillRect(-tw/2-5*px,-8*px,tw+10*px,16*px); c.fillStyle=P.ink; c.fillText(txt,0,0); c.restore();
     if(!opts.export)dimHits.push({w,side:true,x:tx,y:ty,ang,hw:Math.max(tw/2+8*px,26*px),hh:16*px}); });
   // Raumnamen
-  state.rooms.forEach(r=>{ const Pp=roomPoly(r); if(Pp.length<3)return; const ce=centroid(Pp);
+  state.rooms.forEach(r=>{ const Pp=roomPoly(r); if(Pp.length<3)return; const ce=roomLabelPos(r);
+    if(!opts.export&&selection?.type==='room'&&selection.id===r.id){ c.save(); c.font=`600 ${13*px}px ${fontUi}`; const tw=Math.max(c.measureText(r.name).width,60*px);
+      c.setLineDash([3*px,3*px]); c.strokeStyle=P.accent; c.lineWidth=1*px; c.strokeRect(ce.x-tw/2-8*px,ce.y-20*px,tw+16*px,40*px); c.restore(); }
     c.fillStyle=P.ink; c.font=`600 ${13*px}px ${fontUi}`; c.lineWidth=3*px; c.strokeStyle=P.paper;
     c.strokeText(r.name,ce.x,ce.y-8*px); c.fillText(r.name,ce.x,ce.y-8*px);
     c.font=`400 ${11.5*px}px ${fontNum}`; c.fillStyle=P.muted; const t=(settings.measure==='inner'&&!isRect(r)?'≈ ':'')+fmtArea(roomArea(r));
@@ -773,6 +777,7 @@ function hitTest(p){
   const px=1/view.s;
   for(const d of dimHits){ const dx=p.x-d.x,dy=p.y-d.y, c=Math.cos(-d.ang), s_=Math.sin(-d.ang), lx=dx*c-dy*s_, ly=dx*s_+dy*c;
     if(Math.abs(lx)<=d.hw&&Math.abs(ly)<=d.hh&&wallById(d.w.id))return {type:'dim',obj:d.w,label:d,side:!!d.side}; }
+  if(selection?.type==='room'){ const r=roomById(selection.id); if(r){ const lp=roomLabelPos(r), hw=Math.max(40,r.name.length*4.5)*px; if(Math.abs(p.x-lp.x)<=hw+8*px&&Math.abs(p.y-lp.y)<=20*px)return {type:'rlabel',obj:r}; } }
   if(selection?.type==='item'){const it=itemById(selection.id); if(it&&dist(handlePos(it,px),p)<16*px)return {type:'handle',obj:it};}
   if(selection?.type==='wall'){const w=wallById(selection.id); if(w){ const a=node(w.a),b=node(w.b), da=dist(a,p), db=dist(b,p), r=24*px;
     if(Math.min(da,db)<r)return {type:'wend',obj:da<=db?a:b,wall:w}; }}
@@ -832,7 +837,7 @@ cv.addEventListener('pointerdown',e=>{
     if(touches>=2){ if(gesture&&gesture.started&&['wall','item','node','room','rotate'].includes(gesture.kind)&&undoStack.length){ state=JSON.parse(undoStack.pop()); updateUndo(); validateSel(); }
       startPinch(); draw(); return; }
     if(!fingerDraws()){ const w=toW(p.x,p.y), hit=hitTest(w);
-      if(hit&&(hit.type==='dim'||hit.type==='handle'||hit.type==='wend'||hit.type==='wall'&&selection?.type==='wall'&&inSelGrp(hit.obj)||hit.type==='item'&&selection?.type==='item'&&selection.id===hit.obj.id||hit.type==='room'&&selection?.type==='room'&&selection.id===hit.obj.id)){ primaryDown(p,true); return; }
+      if(hit&&(hit.type==='dim'||hit.type==='rlabel'||hit.type==='handle'||hit.type==='wend'||hit.type==='wall'&&selection?.type==='wall'&&inSelGrp(hit.obj)||hit.type==='item'&&selection?.type==='item'&&selection.id===hit.obj.id||hit.type==='room'&&selection?.type==='room'&&selection.id===hit.obj.id)){ primaryDown(p,true); return; }
       gesture={kind:'pan',last:p,start:p,moved:false,tapPossible:true}; return; }
   }
   if(type==='mouse'&&(e.button===1||e.button===2||spaceDown)){ gesture={kind:'pan',last:p,start:p,moved:false}; return; }
@@ -843,6 +848,7 @@ function primaryDown(p,byTouch,byMouse){
   const w=toW(p.x,p.y); const hit=hitTest(w);
   if(hit?.type==='dim'){ gesture={kind:'dim',w:hit.obj,label:hit.label,side:hit.side,start:p,last:p,moved:false,byTouch}; return; }
   if(hit?.type==='handle'){gesture={kind:'rotate',it:hit.obj,started:false,byTouch}; return;}
+  if(hit?.type==='rlabel'){ const lp=roomLabelPos(hit.obj); gesture={kind:'rlabel',r:hit.obj,off:{x:w.x-lp.x,y:w.y-lp.y},start:p,started:false,byTouch}; return; }
   if(hit?.type==='wend'){ const w=hit.wall; gesture={kind:'node',n:hit.obj,wall:w,fixed:node(w.a===hit.obj.id?w.b:w.a),start:p,started:false,byTouch}; return; }
   if(hit?.type==='item'){ select(hit); gesture={kind:'item',it:hit.obj,off:{x:w.x-hit.obj.x,y:w.y-hit.obj.y},start:p,started:false,byTouch}; return; }
   if(hit?.type==='room'&&(settings.tool==='edit'||(selection?.type==='room'&&selection.id===hit.obj.id))){
@@ -900,6 +906,8 @@ cv.addEventListener('pointermove',e=>{
       else { const ws=wallsAt(n.id); dragHint=ws.length?{x:n.x,y:n.y,t:ws.map(x=>fmtLen(dispLen(x))).join(' · ')}:null; }
       draw(); break;}
     case 'dim':{ if(dist(p,gesture.start)>8)gesture.moved=true; if(gesture.moved){ view.ox+=p.x-gesture.last.x; view.oy+=p.y-gesture.last.y; draw(); } gesture.last=p; break;}
+    case 'rlabel':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; }
+      const w=toW(p.x,p.y), r=gesture.r, c0=centroid(roomPoly(r)); r.lx=Math.round(w.x-gesture.off.x-c0.x); r.ly=Math.round(w.y-gesture.off.y-c0.y); draw(); break;}
     case 'room':{ if(!gesture.started){ if(dist(p,gesture.start)<4)return; checkpoint(); gesture.started=true; gesture.grp=roomGroup(gesture.r); gesture.p0=toW(gesture.start.x,gesture.start.y); }
       const w=toW(p.x,p.y), g=gesture.grp; let D={x:Math.round(w.x-gesture.p0.x),y:Math.round(w.y-gesture.p0.y)};
       const sn=snapGroup(g,D); D=sn.D; applyGroup(g,D); dragHint=sn.snapped?{x:w.x,y:w.y,t:'Andocken'}:null; draw(); break;}
@@ -926,6 +934,7 @@ function endPointer(e){
       if(g.started)commitUI(); else draw(); break;
     case 'room': if(g.started){ const n=joinGroup(g.grp); if(n)toast('Angedockt – gemeinsame Wand ist jetzt eine Wand'); validateSel(); commitUI(); } else draw(); break;
     case 'item': case 'rotate': if(g.started)commitUI(); else draw(); break;
+    case 'rlabel': if(g.started)commitUI(); else draw(); break;
     case 'dim': if(!g.moved)openDimEditor(g.w,g.label,g.side); break;
     case 'node': if(g.started){ (g.ops||[]).forEach(o=>snapOpening(o)); if(g.merge)mergeNodes(g.merge.id,g.n.id); cleanup(); validateSel(); commitUI(); } else draw(); break;
   }
@@ -1157,7 +1166,9 @@ function buildPanel(onlyValues){
   }
   else if(selection.type==='room'){ const r=roomById(selection.id); if(!r){panel.hidden=true;return;}
     h=`<h2>Raum <small>${mlabel}</small></h2>
-    <div class="row"><label for="p_name">Name</label><input id="p_name" class="wide" type="text" value="${esc(r.name)}"></div>
+    <div class="row"><label for="p_name">Name</label><input id="p_name" class="wide" type="text" value="${esc(r.name)}" placeholder="Raumname eingeben"></div>
+    <div class="row"><label for="p_preset">Auswahl</label><select id="p_preset"><option value="">Frei eingeben…</option>${ROOM_NAMES.map(n=>`<option${n===r.name?' selected':''}>${n}</option>`).join('')}</select></div>
+    ${(r.lx||r.ly)?`<div class="actions"><button class="btn" id="p_lblreset">Beschriftung zur Raummitte</button></div>`:`<div class="note">Raumname ziehen, um ihn im Raum zu verschieben.</div>`}
     <div><div class="note">Wohnfläche</div><div class="stat">${(settings.measure==='inner'&&!isRect(r)?'≈ ':'')+fmtArea(roomArea(r))}</div></div>
     <div><div class="note">Flächenfarbe</div>${swatches(r.color)}</div>
     <div class="row"><label for="p_pat">Bodenmuster</label><select id="p_pat">${PATTERNS.map(([k,n])=>`<option value="${k}"${(r.pattern||'')===k?' selected':''}>${n}</option>`).join('')}</select></div>`;
@@ -1208,6 +1219,8 @@ function wirePanel(){
     onCommit($('#p_t'),v=>{const x=num(v); if(x==null||x<=0||x>100){buildPanel();return;} checkpoint(); w.t=x; commitUI();}); }
   if(selection.type==='room'){ const r=roomById(selection.id);
     onCommit($('#p_name'),v=>{checkpoint(); r.name=v.trim()||r.name; commitUI();});
+    $('#p_preset').onchange=e=>{ const v=e.target.value; if(!v){ const f=$('#p_name'); f.focus(); f.select(); return; } checkpoint(); r.name=v; commitUI(); };
+    const lr=$('#p_lblreset'); if(lr)lr.onclick=()=>{ checkpoint(); delete r.lx; delete r.ly; commitUI(); };
     $('#p_rrl').onclick=()=>{checkpoint(); rotateRoom(r,-1); commitUI();}; $('#p_rrr').onclick=()=>{checkpoint(); rotateRoom(r,1); commitUI();};
     $('#p_rlock').onclick=()=>{ const ws=roomWalls(r), all=ws.every(x=>x.lockLen!=null); checkpoint(); ws.forEach(x=>setLock(x,!all)); commitUI(); toast(all?'Maße gelöst':'Alle Wandmaße des Raums festgestellt'); };
     $('#p_mir').onclick=()=>{checkpoint(); mirrorRoom(r); commitUI();};
@@ -1367,7 +1380,7 @@ function exportDxf(){
   view.s=keep;
   // Räume und Maße
   state.rooms.forEach(r=>{ const P=roomPoly(r); if(P.length<3)return; const c=centroid(P);
-    text('RAUMNAMEN',{x:c.x,y:c.y-12},140,r.name); text('RAUMNAMEN',{x:c.x,y:c.y+12},100,fmtArea(roomArea(r))); });
+    const lp=roomLabelPos(r); text('RAUMNAMEN',{x:lp.x,y:lp.y-12},140,r.name); text('RAUMNAMEN',{x:lp.x,y:lp.y+12},100,fmtArea(roomArea(r))); });
   state.walls.forEach(w=>{ const a=node(w.a),b=node(w.b),L=dist(a,b); if(L<20)return; const nx=-(b.y-a.y)/L,ny=(b.x-a.x)/L, off=w.t/2+14;
     let ang=Math.atan2(-(b.y-a.y),b.x-a.x)/deg; if(ang>90)ang-=180; if(ang<-90)ang+=180;
     text('MASSE',{x:(a.x+b.x)/2+nx*off,y:(a.y+b.y)/2+ny*off},90,fmtLen(dispLen(w)),ang); });
