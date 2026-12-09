@@ -86,7 +86,7 @@ button,select,input{font:inherit;color:var(--ink)}
 
 .zoom{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:3}
 .zoomval{min-width:58px;text-align:center;font-family:var(--f-num);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.settings{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:var(--bar-b,76px);width:300px;max-width:calc(100% - 24px);z-index:4;background:var(--chrome);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:14px;display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.settings{position:absolute;max-height:calc(100% - var(--bar-b,76px) - 12px);overflow-y:auto;overscroll-behavior:contain;right:max(12px,env(safe-area-inset-right,0px));top:var(--bar-b,76px);width:300px;max-width:calc(100% - 24px);z-index:4;background:var(--chrome);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:14px;display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .settings .toggle{padding:0;color:var(--ink)}
 .btn.menu{flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid var(--line);background:var(--sheet);text-align:left;white-space:normal;width:100%}
 .btn.menu span{color:var(--muted);font-size:12px;font-weight:400}
@@ -116,6 +116,15 @@ button,select,input{font:inherit;color:var(--ink)}
 .logorow img{width:28px;height:28px;object-fit:contain}
 .logorow img:not([src]){display:none}
 .logorow .btn.small{min-height:34px;padding:0 10px;font-size:13px;border:1px solid var(--line);background:var(--sheet);border-radius:8px}
+.calibbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;width:min(600px,calc(100% - 24px));
+  background:var(--chrome);border:1px solid var(--accent);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:12px 14px;display:flex;gap:12px;align-items:center;font-size:14px;color:var(--ink)}
+.calibbar[hidden]{display:none}
+.calibbar p{margin:0;flex:1;line-height:1.4}
+.calibbar p b{color:var(--accent)}
+.calibbar .btn{flex:none;min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--sheet);border-radius:10px}
+.ulrow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.ulrow input[type=range]{width:100%;accent-color:var(--accent)}
+.settings .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .unit{position:relative}
 .unit::after{content:attr(data-u);position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:12px;pointer-events:none}
 .unit input{padding-right:34px}
@@ -218,6 +227,14 @@ button,select,input{font:inherit;color:var(--ink)}
     <button class="btn menu" id="exSave"><b>Speichern</b><span>Plan als .json – später weiterbearbeiten</span></button>
     <button class="btn menu" id="exSaveAs"><b>Speichern unter …</b><span>Ort und Dateinamen selbst wählen</span></button>
     <button class="btn menu" id="exOpen"><b>Öffnen</b><span>Gespeicherten Plan (.json) laden</span></button>
+    <button class="btn menu" id="exImport"><b>PDF-Grundriss importieren</b><span>Als maßstäbliche Vorlage zum Nachzeichnen (PDF, PNG, JPG)</span></button>
+    <input type="file" id="importFile" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" hidden>
+    <div id="ulSection" hidden>
+      <strong style="display:block;margin:6px 0">Vorlage</strong>
+      <div class="ulrow"><label for="ulOp">Deckkraft</label><input type="range" id="ulOp" min="10" max="100" step="5"></div>
+      <div class="actions" style="margin-top:8px"><button class="btn" id="ulMove" aria-pressed="false">Verschieben</button><button class="btn" id="ulCalib">Neu kalibrieren</button></div>
+      <div class="actions" style="margin-top:6px"><button class="btn" id="ulShow">Ausblenden</button><button class="btn" id="ulDel">Entfernen</button></div>
+    </div>
     <input type="file" id="openFile" accept=".json,application/json" hidden>
     <strong style="margin-top:6px">Exportieren</strong>
     <button class="btn menu" id="exPng"><b>Bild</b><span>PNG für Fotos und Nachrichten</span></button>
@@ -239,6 +256,7 @@ button,select,input{font:inherit;color:var(--ink)}
 
   <aside class="panel" id="panel" hidden aria-live="polite"></aside>
 
+  <div class="calibbar" id="calibBar" hidden role="status" aria-live="polite"><p id="calibText"></p><button class="btn" id="calibBtn">Abbrechen</button></div>
   <div class="hint" id="hint"><button class="btn icon hint-x" id="hintClose" aria-label="Hinweis schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><p id="hintText"><b>Zeichnen</b> mit Stift oder Finger – Linien werden automatisch begradigt, eine geschlossene Form wird zum Raum. <b>Tippen</b> wählt aus, dann Maß eingeben. <b>Zwei Finger</b>: verschieben &amp; zoomen.</p></div>
   <div id="sizeMenu" class="sizemenu" role="menu" aria-label="Standardgröße wählen" hidden></div>
   <input id="dimEdit" class="dimedit" type="text" inputmode="decimal" enterkeyhint="done" aria-label="Neues Maß in Zentimetern" hidden>
@@ -688,7 +706,14 @@ function draw(){
     c.strokeStyle=color;c.lineWidth=1;c.stroke(); };
   if(minor<100)drawGrid(minor,pal.grid); drawGrid(100,pal.gridMajor);
   c.setTransform(DPR*s,0,0,DPR*s,DPR*view.ox,DPR*view.oy);
+  if(underlay&&underlay.show&&underlay.img){ c.save(); c.globalAlpha=underlay.op; c.imageSmoothingQuality='high'; c.drawImage(underlay.img,underlay.x,underlay.y,underlay.iw*underlay.sx,underlay.ih*underlay.sy); c.restore();
+    if(ulMove){ c.save(); c.setLineDash([8/s,6/s]); c.strokeStyle=pal.accent; c.lineWidth=2/s; c.strokeRect(underlay.x,underlay.y,underlay.iw*underlay.sx,underlay.ih*underlay.sy); c.restore(); } }
   renderPlan(c,pal,s);
+  if(calib){ const px_=1/s; c.save(); c.strokeStyle=pal.accent; c.fillStyle=pal.accent; c.lineWidth=2*px_;
+    const mark=q=>{ c.beginPath(); c.arc(q.x,q.y,5*px_,0,Math.PI*2); c.fill(); c.beginPath(); c.moveTo(q.x-14*px_,q.y); c.lineTo(q.x+14*px_,q.y); c.moveTo(q.x,q.y-14*px_); c.lineTo(q.x,q.y+14*px_); c.stroke(); };
+    calib.refs.forEach(r=>{ c.globalAlpha=.55; c.beginPath(); c.moveTo(r.a.x,r.a.y); c.lineTo(r.b.x,r.b.y); c.stroke(); mark(r.a); mark(r.b); c.globalAlpha=1; });
+    if(calib.pts.length){ if(calib.pts.length>1){ c.beginPath(); c.moveTo(calib.pts[0].x,calib.pts[0].y); c.lineTo(calib.pts[1].x,calib.pts[1].y); c.stroke(); } calib.pts.forEach(mark); }
+    c.restore(); }
   const px=1/s;
   // Auswahl
   if(selection?.type==='item'){const it=itemById(selection.id); if(it){ const b=itemBox(it);
@@ -885,6 +910,7 @@ cv.addEventListener('pointerdown',e=>{
     const touches=[...pointers.values()].filter(q=>q.type==='touch').length;
     if(touches>=2){ if(gesture&&gesture.started&&['wall','item','node','room','rotate'].includes(gesture.kind)&&undoStack.length){ state=JSON.parse(undoStack.pop()); updateUndo(); validateSel(); }
       startPinch(); draw(); return; }
+    if(calib||ulMove){ primaryDown(p,true,false); return; }
     if(!fingerDraws()){ const w=toW(p.x,p.y), hit=hitTest(w);
       if(hit&&(hit.type==='dim'||hit.type==='rlabel'||hit.type==='handle'||hit.type==='wend'||hit.type==='wall'&&selection?.type==='wall'&&inSelGrp(hit.obj)||hit.type==='item'&&selection?.type==='item'&&selection.id===hit.obj.id||hit.type==='room'&&selection?.type==='room'&&selection.id===hit.obj.id)){ primaryDown(p,true); return; }
       gesture={kind:'pan',last:p,start:p,moved:false,tapPossible:true}; return; }
@@ -894,6 +920,8 @@ cv.addEventListener('pointerdown',e=>{
   primaryDown(p,type==='touch',type==='mouse');
 });
 function primaryDown(p,byTouch,byMouse){
+  if(calib){ gesture={kind:'pan',last:p,start:p,moved:false,tapPossible:true,calib:true}; return; }
+  if(ulMove){ gesture={kind:'ulmove',last:p,start:p}; return; }
   const w=toW(p.x,p.y); const hit=hitTest(w);
   if(hit?.type==='dim'){ gesture={kind:'dim',w:hit.obj,label:hit.label,side:hit.side,start:p,last:p,moved:false,byTouch}; return; }
   if(hit?.type==='handle'){gesture={kind:'rotate',it:hit.obj,started:false,byTouch}; return;}
@@ -920,6 +948,7 @@ cv.addEventListener('pointermove',e=>{
     case 'pinch':{ const ps=[...pointers.values()].filter(q=>q.type==='touch').slice(0,2); if(ps.length<2)return;
       const c={x:(ps[0].x+ps[1].x)/2,y:(ps[0].y+ps[1].y)/2}; view.s=Math.max(.08,Math.min(6,gesture.s0*dist(ps[0],ps[1])/gesture.d0));
       view.ox=c.x-gesture.w0.x*view.s; view.oy=c.y-gesture.w0.y*view.s; draw(); break;}
+    case 'ulmove':{ underlay.x+=(p.x-gesture.last.x)/view.s; underlay.y+=(p.y-gesture.last.y)/view.s; gesture.last=p; draw(); break;}
     case 'pan':{ if(dist(p,gesture.start)>6)gesture.moved=true; view.ox+=p.x-gesture.last.x; view.oy+=p.y-gesture.last.y; gesture.last=p; if(gesture.moved)draw(); break;}
     case 'draw':{ let evs=e.getCoalescedEvents?e.getCoalescedEvents():[]; if(!evs||!evs.length)evs=[e]; const r=cv.getBoundingClientRect();
       evs.forEach(ev=>gesture.pts.push(toW(ev.clientX-r.left,ev.clientY-r.top))); draw(); break;}
@@ -974,7 +1003,8 @@ function endPointer(e){
   if(g.kind==='pinch'){ if([...pointers.values()].filter(q=>q.type==='touch').length<2){ gesture=null; const rest=[...pointers.values()].find(q=>q.type==='touch'); if(rest&&!fingerDraws())gesture={kind:'pan',last:rest,start:rest,moved:true}; } return; }
   gesture=null; liveStroke=null; dragHint=null;
   switch(g.kind){
-    case 'pan': if(!g.moved&&g.tapPossible){ select(g.hit!==undefined?g.hit:hitTest(toW(p.x,p.y))); } else draw(); break;
+    case 'ulmove': saveUnderlay(); break;
+    case 'pan': if(g.calib){ if(!g.moved)calibTap(toW(p.x,p.y)); else draw(); break; } if(!g.moved&&g.tapPossible){ select(g.hit!==undefined?g.hit:hitTest(toW(p.x,p.y))); } else draw(); break;
     case 'draw':{ const pathLen=g.pts.reduce((s,q,i)=>i?s+dist(q,g.pts[i-1]):0,0);
       if(pathLen*view.s<10){ select(g.hit); return; }
       if(e.type==='pointercancel'){draw();return;}
@@ -1361,10 +1391,80 @@ async function saveFile(blob,name,ask){
   catch(e){ if(e&&e.name==='AbortError')return; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast(name+' wird gespeichert'); }
+/* ---------- Vorlage: PDF-/Bild-Import mit Kalibrierung ---------- */
+let underlay=null, calib=null, ulMove=false;
+const UL_KEY='grundriss.underlay';
+function ulData(){ if(!underlay)return null; const {img,...d}=underlay; return d; }
+function saveUnderlay(){ try{ if(underlay)localStorage.setItem(UL_KEY,JSON.stringify(ulData())); else localStorage.removeItem(UL_KEY); }
+  catch(e){ if(!saveUnderlay.warned){ saveUnderlay.warned=true; toast('Vorlage ist zu groß zum automatischen Speichern – mit „Speichern“ als Datei sichern.'); } } }
+function setUnderlay(d,then){ if(!d){ underlay=null; saveUnderlay(); updateUlUi(); draw(); return; }
+  const im=new Image(); im.onload=()=>{ underlay=Object.assign({op:.5,show:true},d,{img:im}); updateUlUi(); draw(); then&&then(); }; im.onerror=()=>toast('Vorlage konnte nicht angezeigt werden.'); im.src=d.src; }
+function loadUnderlayStored(){ try{ const raw=localStorage.getItem(UL_KEY); if(raw)setUnderlay(JSON.parse(raw)); }catch(e){} }
+function updateUlUi(){ const sec=$('#ulSection'); if(!sec)return; sec.hidden=!underlay; if(!underlay)return;
+  $('#ulOp').value=Math.round(underlay.op*100); $('#ulShow').textContent=underlay.show?'Ausblenden':'Einblenden'; $('#ulMove').setAttribute('aria-pressed',ulMove); }
+function fitRect(x0,y0,x1,y1){ const top=barBottom()+10, bottom=VW<720?120:110, side=VW<720?20:130; const aw=VW-side-40, ah=VH-top-bottom;
+  view.s=Math.max(0.08,Math.min(6,Math.min(aw/(x1-x0+80),ah/(y1-y0+80)))); view.ox=(VW<720?20:110)+aw/2-(x0+x1)/2*view.s; view.oy=top+ah/2-(y0+y1)/2*view.s; draw(); }
+const fitUnderlay=()=>{ if(underlay)fitRect(underlay.x,underlay.y,underlay.x+underlay.iw*underlay.sx,underlay.y+underlay.ih*underlay.sy); };
+function setBar(html,btn,fn){ const b=$('#calibBar'); if(!html){ b.hidden=true; $('#hint')&&($('#hint').style.visibility=''); return; }
+  $('#calibText').innerHTML=html; $('#calibBtn').textContent=btn; $('#calibBtn').onclick=fn; b.hidden=false; $('#hint')&&($('#hint').style.visibility='hidden'); }
+let pdfjsReady=null;
+function loadPdfJs(){ if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib); if(pdfjsReady)return pdfjsReady;
+  const tryLoad=(src,worker)=>new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src=src; sc.onload=()=>{ if(window.pdfjsLib){ window.pdfjsLib.GlobalWorkerOptions.workerSrc=worker; res(window.pdfjsLib); } else rej(); }; sc.onerror=()=>{ sc.remove(); rej(); }; document.head.appendChild(sc); });
+  pdfjsReady=tryLoad('vendor/pdfjs/pdf.min.js','vendor/pdfjs/pdf.worker.min.js')
+    .catch(()=>tryLoad('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'))
+    .catch(e=>{ pdfjsReady=null; throw e; });
+  return pdfjsReady; }
+function detectScale(text){ const cnt={}; const re=/(?:^|[^\d.,])1\s*:\s*(\d{1,4})(?![\d.,])/g; let m;
+  while((m=re.exec(text))){ const n=+m[1]; if([5,10,20,25,50,75,100,200,250,500,1000].includes(n))cnt[n]=(cnt[n]||0)+1; }
+  const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]; return best?+best[0]:null; }
+async function importPlanFile(file){
+  try{
+    let src,iw,ih,ptPerPx=null,scaleN=null;
+    if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){
+      toast('PDF wird geladen …'); const lib=await loadPdfJs(); const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+      let pg=1; if(doc.numPages>1){ const v=window.prompt(`Das PDF hat ${doc.numPages} Seiten. Welche Seite importieren?`,'1'); if(v===null)return; pg=Math.min(doc.numPages,Math.max(1,parseInt(v,10)||1)); }
+      const page=await doc.getPage(pg); const vp1=page.getViewport({scale:1}); const sc=Math.min(5,3200/Math.max(vp1.width,vp1.height)); const vp=page.getViewport({scale:sc});
+      const cvs=document.createElement('canvas'); cvs.width=Math.round(vp.width); cvs.height=Math.round(vp.height); const cx=cvs.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cvs.width,cvs.height);
+      await page.render({canvasContext:cx,viewport:vp}).promise;
+      try{ const tc=await page.getTextContent(); scaleN=detectScale(tc.items.map(i=>i.str).join(' ')); }catch(_){}
+      src=cvs.toDataURL('image/jpeg',.9); iw=cvs.width; ih=cvs.height; ptPerPx=1/sc;
+    } else {
+      src=await new Promise((res,rej)=>{ const rd=new FileReader(); rd.onload=()=>res(rd.result); rd.onerror=rej; rd.readAsDataURL(file); });
+      const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; });
+      const k=Math.min(1,3200/Math.max(im.width,im.height)); const cvs=document.createElement('canvas'); cvs.width=Math.round(im.width*k); cvs.height=Math.round(im.height*k);
+      const cx=cvs.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cvs.width,cvs.height); cx.drawImage(im,0,0,cvs.width,cvs.height); src=cvs.toDataURL('image/jpeg',.9); iw=cvs.width; ih=cvs.height;
+    }
+    const b=bounds(); const guess=1000/iw; const cx0=b?(b.x0+b.x1)/2:0, cy0=b?(b.y0+b.y1)/2:0;
+    let d={src,iw,ih,sx:guess,sy:guess,x:cx0-iw*guess/2,y:cy0-ih*guess/2,op:.5,show:true,name:file.name}; let calibrated=false;
+    if(scaleN&&ptPerPx&&window.confirm(`Im PDF wurde der Maßstab 1:${scaleN} gefunden.\n\nOK = Maßstab übernehmen\nAbbrechen = selbst mit 2 Referenzmaßen kalibrieren`)){
+      const cmPerPx=ptPerPx*0.0352778*scaleN; d.sx=d.sy=cmPerPx; d.x=cx0-iw*cmPerPx/2; d.y=cy0-ih*cmPerPx/2; d.scaleN=scaleN; calibrated=true; }
+    ulMove=false; setUnderlay(d,()=>{ saveUnderlay(); fitUnderlay(); if(calibrated)toast(`Vorlage im Maßstab 1:${scaleN} eingefügt – jetzt Wände nachzeichnen`); else startCalib(); });
+  }catch(e){ console.warn(e); toast('Die Datei konnte nicht importiert werden. Bitte ein PDF, PNG oder JPG wählen.'); }
+}
+function startCalib(){ if(!underlay)return; ulMove=false; updateUlUi(); selection=null; calib={pts:[],refs:[]}; buildPanel(); calibText(); draw(); }
+function calibText(){ const n=calib.refs.length+1;
+  setBar(`<b>Referenzmaß ${n} von 2:</b> Tippe auf Anfang und Ende einer Strecke, deren Länge du kennst${n===2?' – am besten quer zur ersten':' (z. B. eine bemaßte Wand)'}. Zum genauen Treffen mit zwei Fingern zoomen.`,'Abbrechen',cancelCalib); }
+function cancelCalib(){ calib=null; setBar(null); draw(); toast('Kalibrierung abgebrochen – die Vorlage ist nicht maßstäblich'); }
+function calibTap(w){ if(!calib)return; calib.pts.push(w); draw(); if(calib.pts.length<2)return;
+  setTimeout(()=>{ const [a,b]=calib.pts; const v=window.prompt(`Referenzmaß ${calib.refs.length+1}: Wie lang ist diese Strecke in Zentimetern?`,'');
+    const L=v==null?null:num(v); calib.pts=[];
+    if(L==null||!(L>0)){ draw(); if(v!=null)toast('Bitte eine Länge in cm eingeben, z. B. 365'); return; }
+    if(dist(a,b)<1e-6){ draw(); toast('Die beiden Punkte liegen aufeinander – bitte erneut tippen'); return; }
+    calib.refs.push({a,b,L}); if(calib.refs.length<2){ calibText(); draw(); } else finishCalib(); },60); }
+function finishCalib(){ const u=underlay, R=calib.refs.map(r=>{ const dx=(r.b.x-r.a.x)/u.sx, dy=(r.b.y-r.a.y)/u.sy; return {dx,dy,L:r.L,s:r.L/Math.hypot(dx,dy),ia:{x:(r.a.x-u.x)/u.sx,y:(r.a.y-u.y)/u.sy},a:r.a}; });
+  const s1=R[0].s, s2=R[1].s, avg=(s1+s2)/2, dev=Math.abs(s1-s2)/avg; let nsx=avg, nsy=avg, note='';
+  if(dev>0.01){ const a1=R[0].dx**2,b1=R[0].dy**2,a2=R[1].dx**2,b2=R[1].dy**2,c1=R[0].L**2,c2=R[1].L**2, det=a1*b2-a2*b1;
+    const cond=Math.abs(det)/((a1+b1)*(a2+b2));
+    if(cond>0.25){ const X=(c1*b2-c2*b1)/det, Y=(a1*c2-a2*c1)/det; if(X>0&&Y>0){ nsx=Math.sqrt(X); nsy=Math.sqrt(Y); note=` · Verzerrung ausgeglichen (waagerecht und senkrecht ${fmtNum(Math.round(Math.abs(nsx/nsy-1)*1000)/10)} % unterschiedlich skaliert)`; } }
+    else note=` · Hinweis: die Referenzen weichen ${fmtNum(Math.round(dev*1000)/10)} % voneinander ab, Mittelwert verwendet`; }
+  const ia=R[0].ia; u.sx=nsx; u.sy=nsy; u.x=R[0].a.x-ia.x*nsx; u.y=R[0].a.y-ia.y*nsy; delete u.scaleN;
+  calib=null; setBar(null); saveUnderlay(); draw(); toast('Vorlage kalibriert – jetzt Wände nachzeichnen'+note); }
+function toggleUlMove(on){ ulMove=on; updateUlUi(); if(on){ selection=null; buildPanel(); setBar('<b>Vorlage verschieben:</b> Mit einem Finger (oder der Maus) ziehen, um sie unter den Plan zu legen. Zoomen mit zwei Fingern.','Fertig',()=>toggleUlMove(false)); }
+  else setBar(null); draw(); }
 function savePlanFile(ask){
   const d=new Date(), pad=n=>String(n).padStart(2,'0');
   const name=`${planName()}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
-  state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure}};
+  state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure},underlay:ulData()};
   saveFile(new Blob([JSON.stringify(data)],{type:'application/json'}),name,ask); }
 function migrateState(st){
   // bis Version 1 umfasste der Arbeitsplatz Tisch + Stuhl (Tischtiefe = 60 %); ab Version 2 gilt w×d = Tischplatte
@@ -1382,6 +1482,7 @@ function openPlanFile(file){
     state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]}; if(typeof st.project==='string')state.project=st.project; if(st.wsv)state.wsv=st.wsv;
     if(o.settings&&o.settings.measure)settings.measure=o.settings.measure;
     migrateState(state); try{planarize();}catch(_){}
+    calib=null; ulMove=false; setBar(null); setUnderlay(o.underlay||null,()=>saveUnderlay()); if(!o.underlay)saveUnderlay();
     selection=null; validateSel(); commitUI(); fit(); toast('„'+file.name+'“ geöffnet'); };
   rd.onerror=()=>toast('Datei konnte nicht gelesen werden. Bitte erneut versuchen.');
   rd.readAsText(file); }
@@ -1553,7 +1654,7 @@ function exportDxf(){
   saveFile(new Blob([out.join('\r\n')+'\r\n'],{type:'application/dxf'}),planName()+'.dxf'); }
 const exMenu=$('#exportMenu'), exBtn=$('#export');
 exBtn.onclick=()=>{ exMenu.hidden=!exMenu.hidden; exBtn.setAttribute('aria-expanded',!exMenu.hidden);
-  if(!exMenu.hidden){ $('#projName').value=state.project||''; $('#logoOn').checked=settings.logoOn!==false; $('#logoOn').disabled=!logoImg; const empty=!bounds(); ['#exSave','#exSaveAs','#exPng','#exPdf','#exDxf'].forEach(q=>$(q).disabled=empty); $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
+  if(!exMenu.hidden){ updateUlUi(); $('#projName').value=state.project||''; $('#logoOn').checked=settings.logoOn!==false; $('#logoOn').disabled=!logoImg; const empty=!bounds(); ['#exSave','#exSaveAs','#exPng','#exPdf','#exDxf'].forEach(q=>$(q).disabled=empty); $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
 const closeEx=()=>{exMenu.hidden=true; exBtn.setAttribute('aria-expanded','false'); buildPanel();};
 $('#logoOn').onchange=e=>{ settings.logoOn=e.target.checked; save(); };
 $('#logoPick').onclick=()=>{ const f=$('#logoFile'); f.value=''; f.click(); };
@@ -1564,6 +1665,15 @@ $('#logoFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f)re
   rd.readAsDataURL(f); };
 loadLogo();
 const pnIn=$('#projName'); pnIn.oninput=()=>{ state.project=pnIn.value; save(); }; pnIn.onkeydown=e=>{ if(e.key==='Enter')pnIn.blur(); };
+$('#exImport').onclick=()=>{ closeEx(); const f=$('#importFile'); f.value=''; f.click(); };
+$('#importFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)importPlanFile(f); };
+$('#ulOp').oninput=e=>{ if(!underlay)return; underlay.op=e.target.value/100; draw(); }; $('#ulOp').onchange=()=>saveUnderlay();
+$('#ulShow').onclick=()=>{ if(!underlay)return; underlay.show=!underlay.show; saveUnderlay(); updateUlUi(); draw(); };
+$('#ulMove').onclick=()=>{ closeEx(); toggleUlMove(!ulMove); };
+$('#ulCalib').onclick=()=>{ closeEx(); fitUnderlay(); startCalib(); };
+$('#ulDel').onclick=()=>{ if(!window.confirm('Vorlage entfernen? Der gezeichnete Plan bleibt erhalten.'))return; closeEx(); calib=null; ulMove=false; setBar(null); setUnderlay(null); toast('Vorlage entfernt'); };
+loadUnderlayStored();
+if(location.hash==='#test')window.__t={get view(){return view;},get ul(){return underlay&&ulData();},get calib(){return calib;}};
 $('#exSave').onclick=()=>{closeEx(); savePlanFile(false);}; $('#exSaveAs').onclick=()=>{closeEx(); savePlanFile(true);}; $('#exOpen').onclick=()=>{closeEx(); const f=$('#openFile'); f.value=''; f.click();};
 $('#openFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)openPlanFile(f); };
 $('#exPng').onclick=()=>{closeEx(); exportPng();}; $('#exPdf').onclick=()=>{closeEx(); exportPdf();}; $('#exDxf').onclick=()=>{closeEx(); exportDxf();};
@@ -1579,7 +1689,7 @@ function closePopovers(){ let any=false;
   $('#hint').hidden=true; // Hinweis für diese Sitzung ausblenden
   return any; }
 cv.addEventListener('pointerdown',()=>{ if(closePopovers())buildPanel(); },true);
-window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closePopovers(); } });
+window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closePopovers(); if(calib)cancelCalib(); else if(ulMove)toggleUlMove(false); } });
 
 /* ---------- Maß direkt antippen und eingeben ---------- */
 const dimEdit=$('#dimEdit'); let dimWall=null, dimCancel=false, dimSide=false;

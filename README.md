@@ -29,6 +29,10 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Bibliothek mit Vorschaubildern für Räume, Türen, Fenster und Möbel
 - Speichern, Speichern unter … & Öffnen (Datei → Projekt): der ganze Plan als .json-Datei – verlustfrei, klein, jederzeit wieder bearbeitbar. „Speichern unter …“ lässt Ort und Dateinamen wählen (Chrome/Edge: Systemdialog; iPad: Name eingeben, Ort im Teilen-Menü „In Dateien sichern“). Zusätzlich speichert die App automatisch im Browser.
 - Projektname (optional): erscheint im Kopf von Bild, PDF und DXF (Layer PLANKOPF) und im Dateinamen
+- PDF-Grundriss importieren (Datei → Projekt): PDF (oder PNG/JPG) wird als halbtransparente Vorlage unter den Plan gelegt, auf der du die Wände nachzeichnest.
+  - Steht im PDF ein Maßstab (z. B. „M 1:50“), wird er erkannt und auf Wunsch direkt übernommen.
+  - Sonst fragt die App zwei Referenzmaße ab: jeweils Anfang und Ende einer bekannten Strecke antippen und die Länge in cm eingeben – daraus wird der Maßstab berechnet (bei zwei Referenzen quer zueinander wird eine Verzerrung des Scans ausgeglichen).
+  - Vorlage: Deckkraft, Verschieben, Neu kalibrieren, Aus-/Einblenden, Entfernen. Die Vorlage wird mit dem Plan gespeichert, aber nicht exportiert.
 - Logo im Export: GE-Logo (`ge-logo.png`) unten rechts in Bild und PDF; abschaltbar oder über „Ändern …“ durch ein eigenes Logo ersetzbar
 - Export als Bild (PNG), maßstäbliches PDF als Vektorgrafik (1:50/1:100/1:200; gestochen scharf, kleine Datei; Raumnamen, Flächen und Möbelbezeichnungen inklusive) und CAD-Datei (DXF, mm, mit Layern)
 - Alles löschen (Papierkorb oben rechts, mit Rückfrage), Rückgängig/Wiederholen, automatisches Speichern im Browser
@@ -48,4 +52,4 @@ Sobald ein Apple Pencil benutzt wird, zeichnet nur noch der Stift und ein Finger
 Settings → Pages → *Deploy from a branch* → Branch `main`, Ordner `/ (root)` → Save.
 Danach ist die App unter `https://<benutzername>.github.io/room-layout-pro/` erreichbar.
 
-Die App besteht aus `index.html` und `jspdf.umd.min.js` (jsPDF 2.5.1, MIT-Lizenz, für den PDF-Export). Kein Build-Schritt nötig.
+Die App besteht aus `index.html`, `jspdf.umd.min.js` (jsPDF 2.5.1, MIT-Lizenz, für den PDF-Export) und `vendor/pdfjs/` (pdf.js 3.11.174, Apache-2.0, für den PDF-Import; wird erst beim Import geladen). Kein Build-Schritt nötig.
