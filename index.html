@@ -551,7 +551,17 @@ function drawItem(c,it,P,px,isSel){
     case 'slider':{ c.fillStyle=P.paper; c.fillRect(x0,-wt/2-.5,w,wt+1); c.fillStyle=P.furn; Ln(x0,-wt/2,x0,wt/2); Ln(w/2,-wt/2,w/2,wt/2);
       R(x0,-wt*.3,w*.55,wt*.22,0); R(w/2-w*.55,wt*.08,w*.55,wt*.22,0); break;}
   }
-  if(['table','cabinet','shelf','kitchen','wardrobe'].includes(k) && w*view.s>46 && !c.__export){
+  if(c.__export&&it.name&&k==='ctscan'){ // CT: Beschriftung waagerecht unter dem Gerät statt mitten im Symbol
+    c.save(); c.scale(it.fx,it.fy); c.rotate(-it.rot*deg); const a=it.rot*deg, hy=Math.abs(Math.sin(a))*w/2+Math.abs(Math.cos(a))*d/2;
+    c.font=`600 ${9*px}px ${fontUi}`; c.textAlign='center'; c.textBaseline='top'; c.lineJoin='round'; c.lineWidth=3*px; c.strokeStyle=P.paper;
+    c.strokeText(it.name,0,hy+6*px); c.fillStyle=P.ink; c.fillText(it.name,0,hy+6*px); c.restore(); }
+  else if(c.__export&&it.name){ // Export: alle Möbel beschriften, mit weißem Rand für Lesbarkeit
+    c.save(); c.scale(it.fx,it.fy); if(it.rot>90&&it.rot<=270)c.rotate(Math.PI);
+    const fs=Math.min(10,Math.max(6.5,Math.min(w,d)/px*.28)); c.font=`500 ${fs*px}px ${fontUi}`; c.textAlign='center'; c.textBaseline='middle';
+    const maxW=Math.max(w-6*px,0); let t=it.name; while(t.length>3&&c.measureText(t).width>maxW)t=t.slice(0,-2); if(t!==it.name)t=t.slice(0,-1)+'…';
+    if(t.length>=4||t===it.name){ const ly=['wardrobe','kitchen'].includes(k)?d*.25:0; c.lineJoin='round'; c.lineWidth=3*px; c.strokeStyle=P.paper; c.strokeText(t,0,ly); c.fillStyle=P.ink; c.fillText(t,0,ly); }
+    c.restore(); }
+  else if(['table','cabinet','shelf','kitchen','wardrobe'].includes(k) && w*view.s>46){
     c.save(); c.scale(it.fx,it.fy); if(it.rot>90&&it.rot<=270)c.rotate(Math.PI); label(c,it.name,0,['wardrobe','kitchen'].includes(k)?d*.25:0,px,P,10,w); c.restore(); }
   c.restore();
 }
@@ -1320,7 +1330,7 @@ function loadLogo(){ if(settings.logoData){ setLogo(settings.logoData); return; 
 function logoOn(){ return settings.logoOn!==false&&logoImg; }
 function projName(){ return (state.project||'').trim(); }
 function planName(){ const n=projName().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/ß/g,'ss').replace(/[^A-Za-z0-9 _.-]+/g,' ').trim().replace(/\s+/g,'-').replace(/-+/g,'-').slice(0,60); return (n?n+'-':'')+'grundriss-'+stamp(); }
-function renderImage(maxPx,pxPerCm,ui=1){ const b=bounds(); const pad=60;
+function renderImage(maxPx,pxPerCm,ui=1,padCm=60){ const b=bounds(); const pad=padCm;
   const bw=b.x1-b.x0+2*pad, bh=b.y1-b.y0+2*pad; const scale=pxPerCm||Math.min(2,maxPx/Math.max(bw,bh));
   const W=Math.round(bw*scale), H=Math.round(bh*scale); const oc=document.createElement('canvas'); oc.width=W; oc.height=H;
   const c=oc.getContext('2d'); c.__export=true; c.fillStyle='#fff'; c.fillRect(0,0,W,H);
@@ -1359,7 +1369,7 @@ function openPlanFile(file){
   rd.onerror=()=>toast('Datei konnte nicht gelesen werden. Bitte erneut versuchen.');
   rd.readAsText(file); }
 function exportPng(){ const b0=bounds(), mx=Math.max(b0.x1-b0.x0,b0.y1-b0.y0)+120, sc0=Math.min(2,2400/mx), ui=Math.max(1.6,mx*sc0/1100);
-  const {canvas:pc,W,H}=renderImage(2400,0,ui); const pn=projName(), lg=logoOn(), fh=Math.round((pn||lg?62:36)*ui);
+  const pad=30+62*ui/sc0, sc1=Math.min(2,2400/(mx-120+2*pad)); const {canvas:pc,W,H}=renderImage(0,sc1,ui,30+62*ui/sc1); const pn=projName(), lg=logoOn(), fh=Math.round((pn||lg?62:36)*ui);
   const oc=document.createElement('canvas'); oc.width=W; oc.height=H+fh; const c=oc.getContext('2d');
   c.fillStyle='#fff'; c.fillRect(0,0,W,H+fh); c.drawImage(pc,0,0); c.setTransform(ui,0,0,ui,0,0); c.textAlign='left'; c.textBaseline='alphabetic';
   const by=(H+fh)/ui; c.strokeStyle='#c8ccd1'; c.lineWidth=1; c.beginPath(); c.moveTo(16,H/ui+4); c.lineTo(W/ui-16,H/ui+4); c.stroke();
@@ -1369,14 +1379,18 @@ function exportPng(){ const b0=bounds(), mx=Math.max(b0.x1-b0.x0,b0.y1-b0.y0)+12
   $('#exportImg').src=oc.toDataURL('image/png'); $('#overlay').hidden=false; }
 function exportPdf(){
   if(!window.jspdf){toast('PDF-Modul konnte nicht geladen werden – Internetverbindung prüfen');return;}
-  const b=bounds(); const pad=60; const wcm=b.x1-b.x0+2*pad, hcm=b.y1-b.y0+2*pad;
+  const b=bounds(), bw0=b.x1-b.x0, bh0=b.y1-b.y0;
+  // Rand für die äußeren Maßketten: 0,26 mm pro Bildschirm-Pixel auf dem Papier → in cm Wirklichkeit
+  const padFor=cmPerUi=>30+62*cmPerUi;
   // Papier wählen: A4 oder A3 quer/hoch, Maßstab 1:50, 1:100, 1:200
   const papers=[['a4',297,210],['a3',420,297]]; const margin=12, footer=14; let pick=null;
-  for(const sc of [50,100,200]){ for(const [fmt,L,S] of papers){ for(const o of ['landscape','portrait']){
+  for(const sc of [50,100,200]){ const pad=padFor(0.026*sc), wcm=bw0+2*pad, hcm=bh0+2*pad; for(const [fmt,L,S] of papers){ for(const o of ['landscape','portrait']){
     const pw=o==='landscape'?L:S, ph=o==='landscape'?S:L; const mmW=wcm*10/sc, mmH=hcm*10/sc;
-    if(mmW<=pw-2*margin&&mmH<=ph-2*margin-footer){pick={fmt,o,pw,ph,sc,mmW,mmH};break;} } if(pick)break; } if(pick)break; }
-  if(!pick){ const pw=420,ph=297, f=Math.min((pw-2*margin)/wcm,(ph-2*margin-footer)/hcm); pick={fmt:'a3',o:'landscape',pw,ph,sc:null,mmW:wcm*f,mmH:hcm*f}; }
-  const pxPerCm=Math.min(4,Math.max(1.5,3000/Math.max(wcm,hcm))); const {canvas}=renderImage(0,pxPerCm,Math.max(1,0.26*wcm*pxPerCm/pick.mmW));
+    if(mmW<=pw-2*margin&&mmH<=ph-2*margin-footer){pick={fmt,o,pw,ph,sc,mmW,mmH,pad,wcm,hcm};break;} } if(pick)break; } if(pick)break; }
+  if(!pick){ const pw=420,ph=297; let pad=60,f=1; for(let k=0;k<3;k++){ f=Math.min((pw-2*margin)/(bw0+2*pad),(ph-2*margin-footer)/(bh0+2*pad)); pad=padFor(0.026/f*10); }
+    const wcm=bw0+2*pad,hcm=bh0+2*pad; f=Math.min((pw-2*margin)/wcm,(ph-2*margin-footer)/hcm); pick={fmt:'a3',o:'landscape',pw,ph,sc:null,mmW:wcm*f,mmH:hcm*f,pad,wcm,hcm}; }
+  const wcm=pick.wcm, hcm=pick.hcm;
+  const pxPerCm=Math.min(4,Math.max(1.5,3000/Math.max(wcm,hcm))); const {canvas}=renderImage(0,pxPerCm,Math.max(1,0.26*wcm*pxPerCm/pick.mmW),pick.pad);
   const doc=new window.jspdf.jsPDF({orientation:pick.o,unit:'mm',format:pick.fmt});
   const x=(pick.pw-pick.mmW)/2, y=margin+(pick.ph-2*margin-footer-pick.mmH)/2;
   doc.addImage(canvas.toDataURL('image/png'),'PNG',x,y,pick.mmW,pick.mmH);
