@@ -108,6 +108,9 @@ button,select,input{font:inherit;color:var(--ink)}
 .row input,.row select{font-size:16px;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--sheet);padding:0 10px;width:120px}
 .row input[inputmode]{font-family:var(--f-num);text-align:right;font-size:16px}
 .row input.wide{width:150px;text-align:left;font-family:var(--f-ui)}
+.projfield{display:grid;gap:5px;margin:2px 0 4px}
+.projfield label{color:var(--muted);font-size:13px}
+.projfield input{font-size:16px;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--sheet);color:var(--ink);padding:0 10px;width:100%;box-sizing:border-box;font-family:var(--f-ui)}
 .unit{position:relative}
 .unit::after{content:attr(data-u);position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:12px;pointer-events:none}
 .unit input{padding-right:34px}
@@ -205,7 +208,9 @@ button,select,input{font:inherit;color:var(--ink)}
   </div>
   <div class="settings" id="exportMenu" hidden>
     <strong>Projekt</strong>
+    <div class="projfield"><label for="projName">Projektname (optional) – erscheint in Bild, PDF und CAD</label><input id="projName" type="text" enterkeyhint="done" autocomplete="off" placeholder="z. B. Praxis Müller, CT-Raum"></div>
     <button class="btn menu" id="exSave"><b>Speichern</b><span>Plan als .json – später weiterbearbeiten</span></button>
+    <button class="btn menu" id="exSaveAs"><b>Speichern unter …</b><span>Ort und Dateinamen selbst wählen</span></button>
     <button class="btn menu" id="exOpen"><b>Öffnen</b><span>Gespeicherten Plan (.json) laden</span></button>
     <input type="file" id="openFile" accept=".json,application/json" hidden>
     <strong style="margin-top:6px">Exportieren</strong>
@@ -460,6 +465,7 @@ const FILLS=[[null,'Standard'],['#e3c9a0','Eiche'],['#b98c63','Nussbaum'],['#cfd
 const PATTERNS=[['','Keine'],['parkett','Parkett'],['fliesen','Fliesen'],['dielen','Dielen']];
 function hexA(h,a){ const n=parseInt(h.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
 function isDark(){ const t=document.documentElement.dataset.theme; return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches); }
+const PRINT={paper:'#ffffff',ink:'#111417',muted:'#2e3339',accent:'#1f46a8',soft:'rgba(42,86,198,.12)',furn:'#ffffff',furnLine:'#1d2126',room:'rgba(42,86,198,.04)',grid:'rgba(0,0,0,0)',gridMajor:'rgba(0,0,0,0)',sheet:'#fff'};
 const LIGHT={paper:'#ffffff',ink:'#22262b',muted:'#6a7078',accent:'#2a56c6',soft:'rgba(42,86,198,.12)',furn:'#ffffff',furnLine:'#59616b',room:'rgba(42,86,198,.04)',grid:'rgba(0,0,0,0)',gridMajor:'rgba(0,0,0,0)',sheet:'#fff'};
 
 /* ---------- Zeichnen ---------- */
@@ -496,7 +502,7 @@ function drawItem(c,it,P,px,isSel){
       const path=q=>{ c.beginPath(); c.moveTo(q[1],q[2]); for(let i=3;i<q.length;i+=2)c.lineTo(q[i],q[i+1]); };
       for(const q of G.p){ if(q[0]===0&&Math.hypot(q[1]-q[q.length-2],q[2]-q[q.length-1])<0.5){ path(q); c.fill(); } } // Körper zuerst füllen
       for(const q of G.p){ const k=q[0]; path(q);
-        c.lineWidth=lw[k]*px/Math.max(sx,sy); c.strokeStyle=k===2?(c.__export?'#888':P.muted):k===3?(isSel?P.accent:P.muted):(isSel?P.accent:P.furnLine);
+        c.lineWidth=lw[k]*px/Math.max(sx,sy); c.strokeStyle=k===2?(c.__export?'#555b62':P.muted):k===3?(isSel?P.accent:P.muted):(isSel?P.accent:P.furnLine);
         if(k===3)c.setLineDash([6*px,4*px]); c.stroke(); if(k===3)c.setLineDash([]); }
       c.restore(); break;}
     case 'workstation':{ const dd=d*.6, cy=y0+dd+12; // Stuhl zuerst (halb unter dem Tisch), dann Tisch, Monitor, Tastatur, Maus
@@ -1301,24 +1307,31 @@ $('#clearYes').onclick=()=>{ clearMenu.hidden=true; clearBtn.setAttribute('aria-
   checkpoint(); state={nodes:[],walls:[],rooms:[],items:[]}; selection=null; view.s=.9; view.ox=VW/2; view.oy=VH/2; commitUI(); toast('Alles gelöscht – „Rückgängig“ holt den Plan zurück'); };
 /* ---------- Export ---------- */
 function stamp(){ return new Date().toISOString().slice(0,10); }
-function planName(){ const r=state.rooms[0]; return 'grundriss-'+stamp(); }
-function renderImage(maxPx,pxPerCm){ const b=bounds(); const pad=60;
+function projName(){ return (state.project||'').trim(); }
+function planName(){ const n=projName().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/ß/g,'ss').replace(/[^A-Za-z0-9 _.-]+/g,' ').trim().replace(/\s+/g,'-').replace(/-+/g,'-').slice(0,60); return (n?n+'-':'')+'grundriss-'+stamp(); }
+function renderImage(maxPx,pxPerCm,ui=1){ const b=bounds(); const pad=60;
   const bw=b.x1-b.x0+2*pad, bh=b.y1-b.y0+2*pad; const scale=pxPerCm||Math.min(2,maxPx/Math.max(bw,bh));
   const W=Math.round(bw*scale), H=Math.round(bh*scale); const oc=document.createElement('canvas'); oc.width=W; oc.height=H;
   const c=oc.getContext('2d'); c.__export=true; c.fillStyle='#fff'; c.fillRect(0,0,W,H);
-  c.setTransform(scale,0,0,scale,(pad-b.x0)*scale,(pad-b.y0)*scale); const keep=view.s; view.s=scale; renderPlan(c,LIGHT,scale,{export:true}); view.s=keep;
+  c.setTransform(scale,0,0,scale,(pad-b.x0)*scale,(pad-b.y0)*scale); const keep=view.s; view.s=scale/ui; renderPlan(c,PRINT,scale/ui,{export:true}); view.s=keep;
   return {canvas:oc,W,H,bw,bh}; }
-async function saveFile(blob,name){
+const PICK_TYPES={json:['Grundriss-Plan','application/json'],pdf:['PDF','application/pdf'],dxf:['CAD-Zeichnung (DXF)','application/dxf'],png:['Bild (PNG)','image/png']};
+async function saveFile(blob,name,ask){
+  if(window.showSaveFilePicker&&window.isSecureContext&&window.top===window){ const ext=name.split('.').pop().toLowerCase(), t=PICK_TYPES[ext];
+    try{ const h=await window.showSaveFilePicker({suggestedName:name,types:t?[{description:t[0],accept:{[t[1]]:['.'+ext]}}]:undefined});
+      const w=await h.createWritable(); await w.write(blob); await w.close(); toast((h.name||name)+' gespeichert'); return; }
+    catch(e){ if(e&&e.name==='AbortError')return; } }
+  if(ask){ const ext=name.slice(name.lastIndexOf('.')); let n=window.prompt('Dateiname:',name.slice(0,-ext.length)); if(n===null)return; n=n.trim().replace(/[\\/:*?"<>|]+/g,'-')||name.slice(0,-ext.length); if(!n.toLowerCase().endsWith(ext))n+=ext; name=n; }
   try{ const file=new File([blob],name,{type:blob.type});
     if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPad|iPhone|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document){ await navigator.share({files:[file],title:name}); return; } }
   catch(e){ if(e&&e.name==='AbortError')return; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast(name+' wird gespeichert'); }
-function savePlanFile(){
+function savePlanFile(ask){
   const d=new Date(), pad=n=>String(n).padStart(2,'0');
-  const name=`grundriss-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+  const name=`${planName()}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
   const data={app:'grundriss',version:1,saved:d.toISOString(),state,settings:{measure:settings.measure}};
-  saveFile(new Blob([JSON.stringify(data)],{type:'application/json'}),name); }
+  saveFile(new Blob([JSON.stringify(data)],{type:'application/json'}),name,ask); }
 function migrateState(st){
   (st.items||[]).forEach(it=>{ if(CAT[it.type]?.k==='door'&&[56.1,68.6,81.1,93.6,106.1].includes(it.w)){ it.w=Math.round((it.w+4.9)*10)/10; it.name=CAT[it.type].n; } }); }
 function openPlanFile(file){
@@ -1328,15 +1341,19 @@ function openPlanFile(file){
     const ok=st&&['nodes','walls','rooms','items'].every(k=>Array.isArray(st[k]||[]))&&Array.isArray(st.nodes)&&Array.isArray(st.walls);
     if(!ok){ toast('Diese Datei enthält keinen Grundriss. Bitte eine mit „Speichern“ erstellte .json wählen.'); return; }
     checkpoint();
-    state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]};
+    state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]}; if(typeof st.project==='string')state.project=st.project;
     if(o.settings&&o.settings.measure)settings.measure=o.settings.measure;
     migrateState(state); try{planarize();}catch(_){}
     selection=null; validateSel(); commitUI(); fit(); toast('„'+file.name+'“ geöffnet'); };
   rd.onerror=()=>toast('Datei konnte nicht gelesen werden. Bitte erneut versuchen.');
   rd.readAsText(file); }
-function exportPng(){ const {canvas:oc,W,H}=renderImage(2400); const c=oc.getContext('2d'); c.setTransform(1,0,0,1,0,0);
-  c.font=`500 13px ${fontNum}`; c.fillStyle='#6a7078'; c.textBaseline='bottom';
-  c.fillText(`Grundriss · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'} · ${new Date().toLocaleDateString('de-DE')}`,16,H-12);
+function exportPng(){ const b0=bounds(), mx=Math.max(b0.x1-b0.x0,b0.y1-b0.y0)+120, sc0=Math.min(2,2400/mx), ui=Math.max(1.6,mx*sc0/1100);
+  const {canvas:pc,W,H}=renderImage(2400,0,ui); const pn=projName(), fh=Math.round((pn?62:36)*ui);
+  const oc=document.createElement('canvas'); oc.width=W; oc.height=H+fh; const c=oc.getContext('2d');
+  c.fillStyle='#fff'; c.fillRect(0,0,W,H+fh); c.drawImage(pc,0,0); c.setTransform(ui,0,0,ui,0,0); c.textAlign='left'; c.textBaseline='alphabetic';
+  const by=(H+fh)/ui; c.strokeStyle='#c8ccd1'; c.lineWidth=1; c.beginPath(); c.moveTo(16,H/ui+4); c.lineTo(W/ui-16,H/ui+4); c.stroke();
+  if(pn){ c.font=`600 20px ${fontUi}`; c.fillStyle='#111417'; c.fillText(pn,16,by-34); }
+  c.font=`500 13px ${fontNum}`; c.fillStyle='#2e3339'; c.fillText(`Grundriss · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'} · ${new Date().toLocaleDateString('de-DE')}`,16,by-12);
   $('#exportImg').src=oc.toDataURL('image/png'); $('#overlay').hidden=false; }
 function exportPdf(){
   if(!window.jspdf){toast('PDF-Modul konnte nicht geladen werden – Internetverbindung prüfen');return;}
@@ -1347,16 +1364,16 @@ function exportPdf(){
     const pw=o==='landscape'?L:S, ph=o==='landscape'?S:L; const mmW=wcm*10/sc, mmH=hcm*10/sc;
     if(mmW<=pw-2*margin&&mmH<=ph-2*margin-footer){pick={fmt,o,pw,ph,sc,mmW,mmH};break;} } if(pick)break; } if(pick)break; }
   if(!pick){ const pw=420,ph=297, f=Math.min((pw-2*margin)/wcm,(ph-2*margin-footer)/hcm); pick={fmt:'a3',o:'landscape',pw,ph,sc:null,mmW:wcm*f,mmH:hcm*f}; }
-  const pxPerCm=Math.min(4,Math.max(1.5,3000/Math.max(wcm,hcm))); const {canvas}=renderImage(0,pxPerCm);
+  const pxPerCm=Math.min(4,Math.max(1.5,3000/Math.max(wcm,hcm))); const {canvas}=renderImage(0,pxPerCm,Math.max(1,0.26*wcm*pxPerCm/pick.mmW));
   const doc=new window.jspdf.jsPDF({orientation:pick.o,unit:'mm',format:pick.fmt});
   const x=(pick.pw-pick.mmW)/2, y=margin+(pick.ph-2*margin-footer-pick.mmH)/2;
   doc.addImage(canvas.toDataURL('image/png'),'PNG',x,y,pick.mmW,pick.mmH);
   // Fußzeile mit Maßstab
   const fy=pick.ph-margin; doc.setDrawColor(200); doc.line(margin,fy-footer+3,pick.pw-margin,fy-footer+3);
-  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(34,38,43); doc.text('Grundriss',margin,fy-3);
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(34,38,43); const pn=projName(); const ttl=pn||'Grundriss'; doc.text(ttl,margin,fy-3); const tx=margin+doc.getTextWidth(ttl)+4;
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(106,112,120);
   const area=state.rooms.reduce((s,r)=>s+roomArea(r),0);
-  doc.text(`${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich'} · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'}${area?` · Fläche gesamt ${fmtArea(area)}`:''} · ${new Date().toLocaleDateString('de-DE')}`,margin+24,fy-3);
+  doc.text(`${pn?'Grundriss · ':''}${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich'} · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'}${area?` · Fläche gesamt ${fmtArea(area)}`:''} · ${new Date().toLocaleDateString('de-DE')}`,tx,fy-3);
   if(pick.sc){ const one=1000/pick.sc; const sx=pick.pw-margin-one; doc.setDrawColor(34,38,43); doc.setLineWidth(.3);
     doc.line(sx,fy-3,sx+one,fy-3); doc.line(sx,fy-4.5,sx,fy-3); doc.line(sx+one,fy-4.5,sx+one,fy-3); doc.text('1 m',sx+one/2,fy-5.5,{align:'center'}); }
   saveFile(doc.output('blob'),planName()+'.pdf'); }
@@ -1421,17 +1438,19 @@ function exportDxf(){
   state.walls.forEach(w=>{ const a=node(w.a),b=node(w.b),L=dist(a,b); if(L<20)return; const nx=-(b.y-a.y)/L,ny=(b.x-a.x)/L, off=w.t/2+14;
     let ang=Math.atan2(-(b.y-a.y),b.x-a.x)/deg; if(ang>90)ang-=180; if(ang<-90)ang+=180;
     text('MASSE',{x:(a.x+b.x)/2+nx*off,y:(a.y+b.y)/2+ny*off},90,fmtLen(dispLen(w)),ang); });
-  const layers=[['WAENDE',7],['WAENDE_ACHSE',8],['OEFFNUNGEN',4],['BAUTEILE',7],['MOEBEL',3],['MEDIZINTECHNIK',6],['MOEBEL_TEXT',3],['RAEUME',5],['RAUMNAMEN',5],['MASSE',1]];
+  if(projName()){ const bb=bounds(), cx=(bb.x0+bb.x1)/2; text('PLANKOPF',{x:cx,y:bb.y1+100},70,projName(),0); text('PLANKOPF',{x:cx,y:bb.y1+170},40,`Grundriss - ${settings.measure==='inner'?'Innenmaße':'Achsmaße'} - ${new Date().toLocaleDateString('de-DE')}`,0); }
+  const layers=[['WAENDE',7],['WAENDE_ACHSE',8],['OEFFNUNGEN',4],['BAUTEILE',7],['MOEBEL',3],['MEDIZINTECHNIK',6],['MOEBEL_TEXT',3],['RAEUME',5],['RAUMNAMEN',5],['MASSE',1],['PLANKOPF',7]];
   out.push('0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$INSUNITS','70','4','0','ENDSEC');
   out.push('0','SECTION','2','TABLES','0','TABLE','2','LTYPE','70','1','0','LTYPE','2','CONTINUOUS','70','0','3','Solid line','72','65','73','0','40','0.0','0','ENDTAB');
   out.push('0','TABLE','2','LAYER','70',String(layers.length)); layers.forEach(([n,c])=>out.push('0','LAYER','2',n,'70','0','62',String(c),'6','CONTINUOUS')); out.push('0','ENDTAB','0','ENDSEC');
   out.push('0','SECTION','2','ENTITIES',...ent,'0','ENDSEC','0','EOF');
   saveFile(new Blob([out.join('\r\n')+'\r\n'],{type:'application/dxf'}),planName()+'.dxf'); }
 const exMenu=$('#exportMenu'), exBtn=$('#export');
-exBtn.onclick=()=>{ if(!bounds()){toast('Der Plan ist noch leer');return;} exMenu.hidden=!exMenu.hidden; exBtn.setAttribute('aria-expanded',!exMenu.hidden);
-  if(!exMenu.hidden){ $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
+exBtn.onclick=()=>{ exMenu.hidden=!exMenu.hidden; exBtn.setAttribute('aria-expanded',!exMenu.hidden);
+  if(!exMenu.hidden){ $('#projName').value=state.project||''; const empty=!bounds(); ['#exSave','#exSaveAs','#exPng','#exPdf','#exDxf'].forEach(q=>$(q).disabled=empty); $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
 const closeEx=()=>{exMenu.hidden=true; exBtn.setAttribute('aria-expanded','false'); buildPanel();};
-$('#exSave').onclick=()=>{closeEx(); savePlanFile();}; $('#exOpen').onclick=()=>{closeEx(); const f=$('#openFile'); f.value=''; f.click();};
+const pnIn=$('#projName'); pnIn.oninput=()=>{ state.project=pnIn.value; save(); }; pnIn.onkeydown=e=>{ if(e.key==='Enter')pnIn.blur(); };
+$('#exSave').onclick=()=>{closeEx(); savePlanFile(false);}; $('#exSaveAs').onclick=()=>{closeEx(); savePlanFile(true);}; $('#exOpen').onclick=()=>{closeEx(); const f=$('#openFile'); f.value=''; f.click();};
 $('#openFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)openPlanFile(f); };
 $('#exPng').onclick=()=>{closeEx(); exportPng();}; $('#exPdf').onclick=()=>{closeEx(); exportPdf();}; $('#exDxf').onclick=()=>{closeEx(); exportDxf();};
 $('#closeOverlay').onclick=()=>{$('#overlay').hidden=true;};
