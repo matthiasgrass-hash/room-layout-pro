@@ -12,6 +12,7 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Türen und Fenster rasten in Wänden ein
 - Standardmöbel aus dem Menü (Wohnen, Schlafen, Küche, Bad, Arbeiten)
 - Ausgewählte Wände, Türen, Fenster, Möbel und Räume per Stift oder Finger verschieben (Wände auch zentimetergenau); Endpunkt einer ausgewählten Wand ziehen ändert Länge und Winkel
+- Möbel „Arbeitsplatz mit PC“ (160×130 cm): Schreibtisch mit Monitor, Tastatur, Maus und Bürostuhl davor
 - Maße feststellen: im Wand-Fenster „🔓 Maß feststellen“ (im Raum-Fenster für alle Wände des Raums) – die Wand behält ihre Länge, Verschieben/Strecken, das sie ändern würde, wird blockiert; Schloss-Symbol am Maß, Lösen über denselben Knopf
 - Standardgröße wechseln: auf die Beschriftung einer Tür („86 · LM 81,1“) oder eines Fensters („B 120“) tippen und die nächste Normgröße wählen – oder im Eigenschaften-Fenster unter „Standardgröße“
 - Wand zusammenführen: geteilte, gerade durchlaufende Wandstücke im Wand-Fenster wieder zu einer Wand verbinden

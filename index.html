@@ -261,7 +261,7 @@ const CATALOG=[
   ['wanne','Badewanne',170,75,'tub'],['dusche','Dusche 90×90',90,90,'shower'],['wc','WC',40,65,'wc'],
   ['waschbecken','Waschbecken',60,45,'basin'],['waschmaschine','Waschmaschine',60,60,'washer']]],
  ['Arbeiten',[
-  ['schreibtisch','Schreibtisch',140,70,'table'],['buerostuhl','Bürostuhl',60,60,'office'],['aktenschrank','Aktenschrank',80,40,'cabinet']]],
+  ['arbeitsplatz','Arbeitsplatz mit PC',160,130,'workstation'],['schreibtisch','Schreibtisch',140,70,'table'],['buerostuhl','Bürostuhl',60,60,'office'],['aktenschrank','Aktenschrank',80,40,'cabinet']]],
  ['Bauteile',[
   ['saeule','Säule eckig',30,30,'pillar'],['saeule_rund','Säule rund',30,30,'pillarRound'],['schornstein','Schornstein',40,40,'chimney'],
   ['treppe','Treppe gerade',100,300,'stairs'],['vorsprung','Wandvorsprung',40,20,'pillar']]],
@@ -481,6 +481,10 @@ function drawItem(c,it,P,px,isSel){
       for(let i=0;i<n;i++)R(x0+g+i*(pw+g),y0+g,pw,ph,7); const by=y0+g*2+ph+4; c.beginPath();c.moveTo(x0,by);c.lineTo(w/2,by);c.stroke();
       c.beginPath();c.moveTo(x0,by+14);c.lineTo(w/2-w*.25,by+14);c.lineTo(w/2,by+14+w*.12);c.stroke(); break;}
     case 'table': R(x0,y0,w,d,3); break;
+    case 'workstation':{ const dd=d*.6, cy=y0+dd+12; // Stuhl zuerst (halb unter dem Tisch), dann Tisch, Monitor, Tastatur, Maus
+      E(0,cy,Math.min(26,w*.17),22); R(-20,cy+15,40,9,4);
+      R(x0,y0,w,dd,3); const mw=Math.min(w*.42,66); R(-mw/2,y0+5,mw,4.5,1); R(-7,y0+9.5,14,6,1.5);
+      R(-23,y0+dd*.52,46,15,2); E(32,y0+dd*.52+7.5,3.5,5.5); break;}
     case 'pillar':{ c.fillStyle=it.color||P.ink; c.fillRect(x0,y0,w,d); if(!isSel)c.strokeStyle=c.fillStyle; c.strokeRect(x0,y0,w,d); break;}
     case 'pillarRound':{ c.fillStyle=it.color||P.ink; c.beginPath(); c.ellipse(0,0,w/2,d/2,0,0,Math.PI*2); c.fill(); if(!isSel)c.strokeStyle=c.fillStyle; c.stroke(); break;}
     case 'chimney':{ c.fillStyle=it.color||P.ink; c.fillRect(x0,y0,w,d); c.strokeStyle=c.fillStyle; c.strokeRect(x0,y0,w,d); c.fillStyle=P.paper; const m=Math.min(w,d)*.22; c.fillRect(x0+m,y0+m,w-2*m,d-2*m); c.strokeStyle=P.paper; c.lineWidth=1.2*px; c.beginPath(); c.moveTo(x0+m,y0+m); c.lineTo(w/2-m,d/2-m); c.moveTo(w/2-m,y0+m); c.lineTo(x0+m,d/2-m); c.stroke(); break;}
