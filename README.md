@@ -27,6 +27,7 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Flächen farbig füllen (10 Farben) und Bodenmuster (Parkett, Fliesen, Dielen); Möbel einfärben
 - Helle und dunkle Darstellung (Mond-Symbol oben rechts)
 - Bibliothek mit Vorschaubildern für Räume, Türen, Fenster und Möbel
+- Speichern & Öffnen (Datei → Projekt): der ganze Plan als .json-Datei – verlustfrei, klein, jederzeit wieder bearbeitbar (z. B. in iCloud Drive / Dateien ablegen). Zusätzlich speichert die App automatisch im Browser.
 - Export als Bild (PNG), maßstäbliches PDF (1:50/1:100/1:200) und CAD-Datei (DXF, mm, mit Layern)
 - Alles löschen (Papierkorb oben rechts, mit Rückfrage), Rückgängig/Wiederholen, automatisches Speichern im Browser
 

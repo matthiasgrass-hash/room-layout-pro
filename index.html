@@ -174,7 +174,7 @@ button,select,input{font:inherit;color:var(--ink)}
       <button class="btn icon" id="clearBtn" title="Alles löschen" aria-label="Alles löschen" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
       <button class="btn icon" id="themeBtn" title="Hell / Dunkel" aria-label="Hell oder dunkel umschalten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg></button>
       <button class="btn icon" id="settingsBtn" title="Einstellungen" aria-label="Einstellungen" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
-      <button class="btn primary" id="export" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Exportieren</button>
+      <button class="btn primary" id="export" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Datei</button>
     </div>
   </header>
 
@@ -204,7 +204,11 @@ button,select,input{font:inherit;color:var(--ink)}
     <button class="btn icon" id="fit" title="Ganzen Plan zeigen" aria-label="Einpassen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
   <div class="settings" id="exportMenu" hidden>
-    <strong>Exportieren</strong>
+    <strong>Projekt</strong>
+    <button class="btn menu" id="exSave"><b>Speichern</b><span>Plan als .json – später weiterbearbeiten</span></button>
+    <button class="btn menu" id="exOpen"><b>Öffnen</b><span>Gespeicherten Plan (.json) laden</span></button>
+    <input type="file" id="openFile" accept=".json,application/json" hidden>
+    <strong style="margin-top:6px">Exportieren</strong>
     <button class="btn menu" id="exPng"><b>Bild</b><span>PNG für Fotos und Nachrichten</span></button>
     <button class="btn menu" id="exPdf"><b>PDF</b><span>Maßstäblich zum Drucken (1:50 / 1:100)</span></button>
     <button class="btn menu" id="exDxf"><b>CAD</b><span>DXF für AutoCAD, LibreCAD, ArchiCAD … (mm)</span></button>
@@ -1310,6 +1314,26 @@ async function saveFile(blob,name){
   catch(e){ if(e&&e.name==='AbortError')return; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast(name+' wird gespeichert'); }
+function savePlanFile(){
+  const d=new Date(), pad=n=>String(n).padStart(2,'0');
+  const name=`grundriss-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+  const data={app:'grundriss',version:1,saved:d.toISOString(),state,settings:{measure:settings.measure}};
+  saveFile(new Blob([JSON.stringify(data)],{type:'application/json'}),name); }
+function migrateState(st){
+  (st.items||[]).forEach(it=>{ if(CAT[it.type]?.k==='door'&&[56.1,68.6,81.1,93.6,106.1].includes(it.w)){ it.w=Math.round((it.w+4.9)*10)/10; it.name=CAT[it.type].n; } }); }
+function openPlanFile(file){
+  const rd=new FileReader();
+  rd.onload=()=>{ let o; try{ o=JSON.parse(rd.result); }catch(e){ toast('Datei konnte nicht gelesen werden – ist es eine Grundriss-Datei (.json)?'); return; }
+    const st=o&&(o.state||o);
+    const ok=st&&['nodes','walls','rooms','items'].every(k=>Array.isArray(st[k]||[]))&&Array.isArray(st.nodes)&&Array.isArray(st.walls);
+    if(!ok){ toast('Diese Datei enthält keinen Grundriss. Bitte eine mit „Speichern“ erstellte .json wählen.'); return; }
+    checkpoint();
+    state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]};
+    if(o.settings&&o.settings.measure)settings.measure=o.settings.measure;
+    migrateState(state); try{planarize();}catch(_){}
+    selection=null; validateSel(); commitUI(); fit(); toast('„'+file.name+'“ geöffnet'); };
+  rd.onerror=()=>toast('Datei konnte nicht gelesen werden. Bitte erneut versuchen.');
+  rd.readAsText(file); }
 function exportPng(){ const {canvas:oc,W,H}=renderImage(2400); const c=oc.getContext('2d'); c.setTransform(1,0,0,1,0,0);
   c.font=`500 13px ${fontNum}`; c.fillStyle='#6a7078'; c.textBaseline='bottom';
   c.fillText(`Grundriss · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'} · ${new Date().toLocaleDateString('de-DE')}`,16,H-12);
@@ -1407,6 +1431,8 @@ const exMenu=$('#exportMenu'), exBtn=$('#export');
 exBtn.onclick=()=>{ if(!bounds()){toast('Der Plan ist noch leer');return;} exMenu.hidden=!exMenu.hidden; exBtn.setAttribute('aria-expanded',!exMenu.hidden);
   if(!exMenu.hidden){ $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
 const closeEx=()=>{exMenu.hidden=true; exBtn.setAttribute('aria-expanded','false'); buildPanel();};
+$('#exSave').onclick=()=>{closeEx(); savePlanFile();}; $('#exOpen').onclick=()=>{closeEx(); const f=$('#openFile'); f.value=''; f.click();};
+$('#openFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)openPlanFile(f); };
 $('#exPng').onclick=()=>{closeEx(); exportPng();}; $('#exPdf').onclick=()=>{closeEx(); exportPdf();}; $('#exDxf').onclick=()=>{closeEx(); exportDxf();};
 $('#closeOverlay').onclick=()=>{$('#overlay').hidden=true;};
 $('#overlay').addEventListener('pointerdown',e=>{if(e.target.id==='overlay')$('#overlay').hidden=true;});
