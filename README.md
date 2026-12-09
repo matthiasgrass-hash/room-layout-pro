@@ -29,10 +29,12 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Bibliothek mit Vorschaubildern für Räume, Türen, Fenster und Möbel
 - Speichern, Speichern unter … & Öffnen (Datei → Projekt): der ganze Plan als .json-Datei – verlustfrei, klein, jederzeit wieder bearbeitbar. „Speichern unter …“ lässt Ort und Dateinamen wählen (Chrome/Edge: Systemdialog; iPad: Name eingeben, Ort im Teilen-Menü „In Dateien sichern“). Zusätzlich speichert die App automatisch im Browser.
 - Projektname (optional): erscheint im Kopf von Bild, PDF und DXF (Layer PLANKOPF) und im Dateinamen
-- PDF-Grundriss importieren (Datei → Projekt): PDF (oder PNG/JPG) wird als halbtransparente Vorlage unter den Plan gelegt, auf der du die Wände nachzeichnest.
-  - Steht im PDF ein Maßstab (z. B. „M 1:50“), wird er erkannt und auf Wunsch direkt übernommen.
-  - Sonst fragt die App zwei Referenzmaße ab: jeweils Anfang und Ende einer bekannten Strecke antippen und die Länge in cm eingeben – daraus wird der Maßstab berechnet (bei zwei Referenzen quer zueinander wird eine Verzerrung des Scans ausgeglichen).
-  - Vorlage: Deckkraft, Verschieben, Neu kalibrieren, Aus-/Einblenden, Entfernen. Die Vorlage wird mit dem Plan gespeichert, aber nicht exportiert.
+- PDF-Grundriss importieren (Datei → Projekt): Aus einem Vektor-PDF (z. B. aus CAD exportiert) werden **Wände (mit Dicke), Räume (mit Namen aus dem PDF), Türen und Fenster** erkannt und als ganz normale, bearbeitbare Plan-Elemente angelegt.
+  - Steht im PDF ein Maßstab (z. B. „M 1:50“), wird er erkannt und auf Wunsch übernommen.
+  - Sonst fragt die App zwei Referenzmaße ab: jeweils Anfang und Ende einer bekannten Strecke antippen und die Länge in cm eingeben – daraus wird der Maßstab berechnet (bei zwei Referenzen quer zueinander wird eine Verzerrung ausgeglichen).
+  - Das PDF bleibt als blasse Vorlage darunter, damit man das Ergebnis abgleichen kann (Datei → Vorlage: Deckkraft, Verschieben, Neu kalibrieren, In Wände umwandeln, Aus-/Einblenden, Entfernen). Die Vorlage wird nicht exportiert.
+  - Gescannte PDFs und Bilder (PNG/JPG) enthalten keine Linien-Daten: Sie werden kalibriert als Vorlage eingefügt, die Wände zeichnet man darauf nach.
+  - Möbel und Einrichtung aus dem PDF werden nicht übernommen (nur als Vorlage sichtbar).
 - Logo im Export: GE-Logo (`ge-logo.png`) unten rechts in Bild und PDF; abschaltbar oder über „Ändern …“ durch ein eigenes Logo ersetzbar
 - Export als Bild (PNG), maßstäbliches PDF als Vektorgrafik (1:50/1:100/1:200; gestochen scharf, kleine Datei; Raumnamen, Flächen und Möbelbezeichnungen inklusive) und CAD-Datei (DXF, mm, mit Layern)
 - Alles löschen (Papierkorb oben rechts, mit Rückfrage), Rückgängig/Wiederholen, automatisches Speichern im Browser

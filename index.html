@@ -232,7 +232,8 @@ button,select,input{font:inherit;color:var(--ink)}
     <div id="ulSection" hidden>
       <strong style="display:block;margin:6px 0">Vorlage</strong>
       <div class="ulrow"><label for="ulOp">Deckkraft</label><input type="range" id="ulOp" min="10" max="100" step="5"></div>
-      <div class="actions" style="margin-top:8px"><button class="btn" id="ulMove" aria-pressed="false">Verschieben</button><button class="btn" id="ulCalib">Neu kalibrieren</button></div>
+      <div class="actions" style="margin-top:8px"><button class="btn" id="ulConvert" style="flex-basis:100%">In Wände und Räume umwandeln</button></div>
+      <div class="actions" style="margin-top:6px"><button class="btn" id="ulMove" aria-pressed="false">Verschieben</button><button class="btn" id="ulCalib">Neu kalibrieren</button></div>
       <div class="actions" style="margin-top:6px"><button class="btn" id="ulShow">Ausblenden</button><button class="btn" id="ulDel">Entfernen</button></div>
     </div>
     <input type="file" id="openFile" accept=".json,application/json" hidden>
@@ -1401,7 +1402,7 @@ function setUnderlay(d,then){ if(!d){ underlay=null; saveUnderlay(); updateUlUi(
   const im=new Image(); im.onload=()=>{ underlay=Object.assign({op:.5,show:true},d,{img:im}); updateUlUi(); draw(); then&&then(); }; im.onerror=()=>toast('Vorlage konnte nicht angezeigt werden.'); im.src=d.src; }
 function loadUnderlayStored(){ try{ const raw=localStorage.getItem(UL_KEY); if(raw)setUnderlay(JSON.parse(raw)); }catch(e){} }
 function updateUlUi(){ const sec=$('#ulSection'); if(!sec)return; sec.hidden=!underlay; if(!underlay)return;
-  $('#ulOp').value=Math.round(underlay.op*100); $('#ulShow').textContent=underlay.show?'Ausblenden':'Einblenden'; $('#ulMove').setAttribute('aria-pressed',ulMove); }
+  $('#ulOp').value=Math.round(underlay.op*100); $('#ulConvert').hidden=!(underlay.vec&&underlay.vec.segs&&underlay.vec.segs.length); $('#ulShow').textContent=underlay.show?'Ausblenden':'Einblenden'; $('#ulMove').setAttribute('aria-pressed',ulMove); }
 function fitRect(x0,y0,x1,y1){ const top=barBottom()+10, bottom=VW<720?120:110, side=VW<720?20:130; const aw=VW-side-40, ah=VH-top-bottom;
   view.s=Math.max(0.08,Math.min(6,Math.min(aw/(x1-x0+80),ah/(y1-y0+80)))); view.ox=(VW<720?20:110)+aw/2-(x0+x1)/2*view.s; view.oy=top+ah/2-(y0+y1)/2*view.s; draw(); }
 const fitUnderlay=()=>{ if(underlay)fitRect(underlay.x,underlay.y,underlay.x+underlay.iw*underlay.sx,underlay.y+underlay.ih*underlay.sy); };
@@ -1417,16 +1418,189 @@ function loadPdfJs(){ if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib)
 function detectScale(text){ const cnt={}; const re=/(?:^|[^\d.,])1\s*:\s*(\d{1,4})(?![\d.,])/g; let m;
   while((m=re.exec(text))){ const n=+m[1]; if([5,10,20,25,50,75,100,200,250,500,1000].includes(n))cnt[n]=(cnt[n]||0)+1; }
   const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]; return best?+best[0]:null; }
+/* ---------- PDF-Vektoren → Wände/Türen/Räume ---------- */
+// Liest gerade Liniensegmente (Strich und Füllkontur) einer PDF-Seite in Pixeln der Render-Ansicht.
+function pdfExtractVectors(O,ol,vpT){
+  const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
+  let ctm=[1,0,0,1,0,0], fill=[0,0,0]; const st=[], segs=[]; let subs=[], cur=null;
+  const P=(x,y)=>{ const m=mul(vpT,ctm); return [m[0]*x+m[2]*y+m[4], m[1]*x+m[3]*y+m[5]]; };
+  const rgb=a=>{ const v=Array.isArray(a)?a:[a[0],a[1],a[2]]; return v.map(x=>x<=1&&v.every(y=>y<=1)?x*255:x); };
+  const rects=[];
+  const paint=(isFill,isStroke,close)=>{ const lum=0.299*fill[0]+0.587*fill[1]+0.114*fill[2], dark=isFill&&lum<150;
+    if(isFill&&lum>200)for(const sp of subs){ const q=sp.pts.filter((p,i,a)=>i===0||Math.hypot(p.x-a[i-1].x,p.y-a[i-1].y)>0.3); if(q.length>4&&Math.hypot(q[4].x-q[0].x,q[4].y-q[0].y)<0.5)q.pop();
+      if(q.length!==4||q.some(p=>p.c))continue; const e1=[q[1].x-q[0].x,q[1].y-q[0].y], e2=[q[2].x-q[1].x,q[2].y-q[1].y]; const l1=Math.hypot(...e1), l2=Math.hypot(...e2);
+      if(l1<1||l2<1||Math.abs(e1[0]*e2[0]+e1[1]*e2[1])/(l1*l2)>0.02)continue; const cx=(q[0].x+q[2].x)/2, cy=(q[0].y+q[2].y)/2; rects.push([cx,cy,e1[0]/l1,e1[1]/l1,l1,l2]); }
+    for(const sp of subs){ const pts=sp.pts; const n=pts.length; const closed=sp.closed||isFill||close;
+      for(let i=1;i<n+(closed?1:0);i++){ const a=pts[(i-1)%n], b=pts[i%n]; if(b.c&&i<n)continue; const L=Math.hypot(b.x-a.x,b.y-a.y); if(L<0.5)continue;
+        segs.push([a.x,a.y,b.x,b.y,dark?1:0]); } }
+    subs=[]; cur=null; };
+  for(let i=0;i<ol.fnArray.length;i++){ const f=ol.fnArray[i], A=ol.argsArray[i];
+    if(f===O.save)st.push({ctm:ctm.slice(),fill:fill.slice()});
+    else if(f===O.restore){ const s=st.pop(); if(s){ctm=s.ctm;fill=s.fill;} }
+    else if(f===O.transform)ctm=mul(ctm,A);
+    else if(f===O.paintFormXObjectBegin){ st.push({ctm:ctm.slice(),fill:fill.slice()}); if(A&&A[0])ctm=mul(ctm,A[0]); }
+    else if(f===O.paintFormXObjectEnd){ const s=st.pop(); if(s){ctm=s.ctm;fill=s.fill;} }
+    else if(f===O.setFillRGBColor)fill=rgb(A);
+    else if(f===O.setFillGray)fill=[A[0]*255,A[0]*255,A[0]*255];
+    else if(f===O.constructPath){ const ops=A[0], co=A[1]; let k=0;
+      for(const op of ops){
+        if(op===O.moveTo){ const [x,y]=P(co[k],co[k+1]); k+=2; cur={pts:[{x,y}],closed:false}; subs.push(cur); }
+        else if(op===O.lineTo){ const [x,y]=P(co[k],co[k+1]); k+=2; if(!cur){cur={pts:[],closed:false};subs.push(cur);} cur.pts.push({x,y}); }
+        else if(op===O.curveTo){ const [x,y]=P(co[k+4],co[k+5]); k+=6; if(cur)cur.pts.push({x,y,c:1}); }
+        else if(op===O.curveTo2||op===O.curveTo3){ const [x,y]=P(co[k+2],co[k+3]); k+=4; if(cur)cur.pts.push({x,y,c:1}); }
+        else if(op===O.rectangle){ const x=co[k],y=co[k+1],w=co[k+2],h=co[k+3]; k+=4; const q=[P(x,y),P(x+w,y),P(x+w,y+h),P(x,y+h)].map(([x,y])=>({x,y}));
+          cur={pts:q,closed:true}; subs.push(cur); cur=null; }
+        else if(op===O.closePath){ if(cur){ cur.closed=true; } } } }
+    else if(f===O.stroke)paint(false,true,false);
+    else if(f===O.closeStroke)paint(false,true,true);
+    else if(f===O.fill||f===O.eoFill)paint(true,false,true);
+    else if(f===O.fillStroke||f===O.eoFillStroke||f===O.closeFillStroke||f===O.closeEOFillStroke)paint(true,true,true);
+    else if(f===O.endPath){ subs=[]; cur=null; } }
+  segs.rects=rects; return segs; }
+
+// Erkennt Wände aus Liniensegmenten (Einheit cm). Liefert Wände {a,b,t} und Türöffnungen {x,y,ang,w,t}.
+function detectWallsFromSegs(raw,rects){
+  const D2R=Math.PI/180, ANG=0.6*D2R;
+  let S=raw.map(s=>{ let x1=s[0],y1=s[1],x2=s[2],y2=s[3]; let dx=x2-x1,dy=y2-y1; const L=Math.hypot(dx,dy); if(L<15)return null;
+    let ux=dx/L,uy=dy/L; if(uy<-1e-9||(Math.abs(uy)<=1e-9&&ux<0)){ ux=-ux; uy=-uy; [x1,y1,x2,y2]=[x2,y2,x1,y1]; }
+    let ang=Math.atan2(uy,ux); if(ang>=Math.PI-1e-9)ang-=Math.PI;
+    // nahezu achsparallel → exakt
+    if(ang>Math.PI-0.25*D2R){ ang=0; [x1,y1,x2,y2]=[x2,y2,x1,y1]; }
+    for(const t of [0,Math.PI/2]) if(Math.abs(ang-t)<0.25*D2R){ ang=t; }
+    ux=Math.cos(ang); uy=Math.sin(ang); const nx=-uy, ny=ux, mx=(x1+x2)/2, my=(y1+y2)/2;
+    const c=nx*mx+ny*my, tm=ux*mx+uy*my; return {ang,ux,uy,nx,ny,c,t0:tm-L/2,t1:tm+L/2,L,dark:s[4]}; }).filter(Boolean);
+  const Sall=S; const darkLen=S.filter(s=>s.dark).reduce((a,s)=>a+s.L,0); if(darkLen>800)S=S.filter(s=>s.dark);
+  S.sort((a,b)=>a.ang-b.ang); S.forEach(x=>x.used=[]);
+  // alle parallelen Linienpaare im Wandabstand (5–60 cm) als Kandidaten
+  const pairs=[];
+  for(let i=0;i<S.length;i++){ const a=S[i];
+    const test=b=>{ let da=Math.abs(a.ang-b.ang); if(da>Math.PI/2)da=Math.PI-da; if(da>ANG)return;
+      const d=b.c-a.c, ad=Math.abs(d); if(ad<5||ad>60)return; const o0=Math.max(a.t0,b.t0), o1=Math.min(a.t1,b.t1); if(o1-o0<Math.max(25,1.2*ad))return;
+      if(Math.abs(a.t0-b.t0)<1&&Math.abs(a.t1-b.t1)<1&&a.L<200&&(o1-o0)/ad<3)return; // kleines Rechteck (Möbel)
+      pairs.push({a,b,d,ad,o0,o1,score:(o1-o0)/Math.sqrt(ad)}); };
+    for(let j=i+1;j<S.length&&S[j].ang-a.ang<=ANG;j++)test(S[j]);
+  }
+  pairs.sort((p,q)=>q.score-p.score);
+  // jede Linie gehört höchstens zu einer Wand: stärkste Paare zuerst
+  const sub=(iv,used)=>{ let parts=[iv]; for(const u of used){ const nx=[]; for(const [x0,x1] of parts){ if(u[1]<=x0||u[0]>=x1){nx.push([x0,x1]);continue;} if(u[0]>x0)nx.push([x0,u[0]]); if(u[1]<x1)nx.push([u[1],x1]); } parts=nx; } return parts; };
+  const cands=[];
+  for(const pr of pairs){ const {a,b,d,ad}=pr; let parts=sub([pr.o0,pr.o1],a.used); parts=parts.flatMap(iv=>sub(iv,b.used)).filter(([x0,x1])=>x1-x0>=Math.max(25,1.2*ad));
+    for(const [x0,x1] of parts){ const c=a.c+d/2;
+      // Linie liegt bündig an einer bereits erkannten Wand (z. B. Regal an der Wand) → keine Wand
+      if(cands.some(w=>Math.abs(w.ang-a.ang)<=ANG&&Math.min(w.t1,x1)-Math.max(w.t0,x0)>5&&(Math.abs((c-ad/2)-(w.c+w.t/2))<1.5||Math.abs((c+ad/2)-(w.c-w.t/2))<1.5)))continue;
+      cands.push({ang:a.ang,ux:a.ux,uy:a.uy,nx:a.nx,ny:a.ny,c,t:ad,t0:x0,t1:x1}); a.used.push([x0,x1]); b.used.push([x0,x1]); } }
+  // gleiche Linie + Dicke zusammenfassen
+  cands.sort((p,q)=>p.ang-q.ang||p.c-q.c||p.t0-q.t0);
+  const groups=[];
+  for(const w of cands){ let g=groups.find(g=>Math.abs(g.ang-w.ang)<=ANG&&Math.abs(g.c-w.c)<=1.5&&Math.abs(g.t-w.t)<=2);
+    if(!g){ g={ang:w.ang,ux:w.ux,uy:w.uy,nx:w.nx,ny:w.ny,c:w.c,t:w.t,iv:[]}; groups.push(g); } g.iv.push([w.t0,w.t1]); }
+  const doors=[], windows=[]; let walls=[];
+  for(const g of groups){ g.iv.sort((a,b)=>a[0]-b[0]); const m=[];
+    for(const v of g.iv){ const l=m[m.length-1]; if(l&&v[0]<=l[1]+3)l[1]=Math.max(l[1],v[1]); else m.push(v.slice()); }
+    // Lücken: klein (Anschluss einer Querwand) schließen, türbreit → Wand schließen + Tür einsetzen
+    const out=[m[0]];
+    for(let i=1;i<m.length;i++){ const l=out[out.length-1], gap=m[i][0]-l[1];
+      const t0=l[1], t1=m[i][0];
+      const glazing=Sall.some(x=>{ let da=Math.abs(x.ang-g.ang); if(da>Math.PI/2)da=Math.PI-da; return da<=ANG&&Math.abs(x.c-g.c)<=g.t/2+1&&x.t0>=t0-5&&x.t1<=t1+5&&x.L>=0.6*(t1-t0); });
+      if(gap<=45){ l[1]=m[i][1]; }
+      else if(glazing&&gap<=400){ const tm=(t0+t1)/2; windows.push({x:g.ux*tm+g.nx*g.c,y:g.uy*tm+g.ny*g.c,ang:g.ang,w:gap,t:g.t}); l[1]=m[i][1]; }
+      else if(gap>=55&&gap<=135){ const tm=(l[1]+m[i][0])/2; doors.push({x:g.ux*tm+g.nx*g.c,y:g.uy*tm+g.ny*g.c,ang:g.ang,w:gap,t:g.t}); l[1]=m[i][1]; }
+      else out.push(m[i].slice()); }
+    for(const v of out) if(v[1]-v[0]>=Math.max(20,g.t)) walls.push({ang:g.ang,ux:g.ux,uy:g.uy,nx:g.nx,ny:g.ny,c:g.c,t:Math.round(g.t*2)/2,t0:v[0],t1:v[1]}); }
+  // Linien innerhalb einer dickeren Wand (Schraffur, Innenkanten) verwerfen
+  const pt=(w,t)=>({x:w.ux*t+w.nx*w.c,y:w.uy*t+w.ny*w.c});
+  const inside=(p,w,pad)=>{ const t=w.ux*p.x+w.uy*p.y, c=w.nx*p.x+w.ny*p.y; return t>=w.t0-pad&&t<=w.t1+pad&&Math.abs(c-w.c)<=w.t/2+pad; };
+  walls.sort((a,b)=>b.t-a.t);
+  walls=walls.filter((w,i)=>!walls.some((v,j)=>j<i&&v.t>=w.t&&v!==w&&[pt(w,w.t0),pt(w,(w.t0+w.t1)/2),pt(w,w.t1)].every(p=>inside(p,v,1.5))));
+  // Wandenden an Querwände anschließen (L- und T-Stöße)
+  const ends=walls.map(w=>[pt(w,w.t0),pt(w,w.t1)]);
+  walls.forEach((w,i)=>{ [0,1].forEach(k=>{ const E=ends[i][k]; let best=null;
+    walls.forEach((v,j)=>{ if(j===i)return; let da=Math.abs(w.ang-v.ang); if(da>Math.PI/2)da=Math.PI-da; if(da<15*D2R)return;
+      const det=w.ux*v.uy-w.uy*v.ux; const P0=pt(w,0), Q0=pt(v,0); const s=((Q0.x-P0.x)*v.uy-(Q0.y-P0.y)*v.ux)/det; const X=pt(w,s);
+      const reach=v.t/2+w.t/2+25, sv=v.ux*X.x+v.uy*X.y; if(sv<v.t0-reach||sv>v.t1+reach)return;
+      const dd=Math.hypot(X.x-E.x,X.y-E.y); if(dd>reach)return; if(!best||dd<best.dd)best={dd,X}; });
+    if(best){ const s=w.ux*best.X.x+w.uy*best.X.y; if(k===0)w.n0=s; else w.n1=s; } }); });
+  walls.forEach(w=>{ if(w.n0!=null)w.t0=w.n0; if(w.n1!=null)w.t1=w.n1; });
+  walls=walls.filter(w=>w.t1-w.t0>=10);
+  // nur zusammenhängende Wandgruppen mit mindestens 3 Wänden behalten (entfernt Maßketten, freistehende Möbel)
+  const segOf=w=>[pt(w,w.t0),pt(w,w.t1)], near=(p,w)=>{ const t=w.ux*p.x+w.uy*p.y, c=w.nx*p.x+w.ny*p.y; return t>=w.t0-w.t/2-3&&t<=w.t1+w.t/2+3&&Math.abs(c-w.c)<=w.t/2+3; };
+  const par=walls.map((_,i)=>i), f=i=>par[i]===i?i:(par[i]=f(par[i]));
+  walls.forEach((w,i)=>walls.forEach((v,j)=>{ if(j>i&&(segOf(w).some(p=>near(p,v))||segOf(v).some(p=>near(p,w))))par[f(i)]=f(j); }));
+  const cnt={}; walls.forEach((_,i)=>cnt[f(i)]=(cnt[f(i)]||0)+1); walls=walls.filter((_,i)=>cnt[f(i)]>=3);
+  // weiß überdeckte Öffnungen (Wand bleibt durchgehend, Öffnung als helle Fläche darüber)
+  (rects||[]).forEach(([cx,cy,ux,uy,l1,l2])=>{ for(const w of walls){ const cw=w.nx*cx+w.ny*cy, tw=w.ux*cx+w.uy*cy; if(Math.abs(cw-w.c)>3||tw<w.t0||tw>w.t1)continue;
+      const par=Math.abs(ux*w.ux+uy*w.uy); const along=par>0.99?l1:par<0.02?l2:null, across=par>0.99?l2:par<0.02?l1:null; if(along==null||along<50||along>400||Math.abs(across-w.t)>4)continue;
+      const glazing=Sall.filter(x=>{ let da=Math.abs(x.ang-w.ang); if(da>Math.PI/2)da=Math.PI-da; return da<=ANG&&Math.abs(x.c-w.c)<w.t/2-0.5&&x.t0>=tw-along/2-5&&x.t1<=tw+along/2+5&&x.L>=0.6*along; }).length;
+      const o={x:w.ux*tw+w.nx*w.c,y:w.uy*tw+w.ny*w.c,ang:w.ang,w:along,t:w.t};
+      if([...doors,...windows].some(q=>Math.hypot(q.x-o.x,q.y-o.y)<20))break;
+      if(glazing>=1)windows.push(o); else if(along<=135)doors.push(Object.assign(o,{w:along+2.5,leaf:true})); break; } });
+  const onWall=o=>walls.some(w=>Math.abs(w.nx*o.x+w.ny*o.y-w.c)<=w.t/2+2&&(w.ux*o.x+w.uy*o.y)>=w.t0&&(w.ux*o.x+w.uy*o.y)<=w.t1);
+  const R=v=>Math.round(v*2)/2;
+  return { doors:doors.filter(onWall), windows:windows.filter(onWall), walls:walls.map(w=>{ const a=pt(w,w.t0), b=pt(w,w.t1); return {a:{x:R(a.x),y:R(a.y)},b:{x:R(b.x),y:R(b.y)},t:w.t}; }) };
+}
+
+// Räume = innere Flächen des Wandgraphen
+function findFaces(nodes,walls){
+  const N=new Map(nodes.map(n=>[n.id,n])), adj=new Map(nodes.map(n=>[n.id,[]]));
+  walls.forEach(w=>{ if(w.a!==w.b&&N.has(w.a)&&N.has(w.b)){ adj.get(w.a).push(w.b); adj.get(w.b).push(w.a); } });
+  // lose Enden entfernen
+  let ch=true; while(ch){ ch=false; for(const [id,l] of adj){ const u=[...new Set(l)]; adj.set(id,u); if(u.length===1){ const o=u[0]; adj.set(id,[]); adj.set(o,adj.get(o).filter(x=>x!==id)); ch=true; } } }
+  const ang=(a,b)=>Math.atan2(N.get(b).y-N.get(a).y,N.get(b).x-N.get(a).x);
+  for(const [id,l] of adj)l.sort((p,q)=>ang(id,p)-ang(id,q));
+  const used=new Set(), faces=[];
+  for(const [u,l] of adj)for(const v of l){ const key=u+'>'+v; if(used.has(key))continue; const cyc=[]; let a=u,b=v,guard=0;
+    while(!used.has(a+'>'+b)&&guard++<10000){ used.add(a+'>'+b); cyc.push(a); const lb=adj.get(b); const i=lb.indexOf(a); const nx=lb[(i-1+lb.length)%lb.length]; a=b; b=nx; }
+    if(cyc.length>=3){ let ar=0; for(let i=0;i<cyc.length;i++){ const p=N.get(cyc[i]),q=N.get(cyc[(i+1)%cyc.length]); ar+=p.x*q.y-q.x*p.y; } faces.push({nodes:cyc,area:ar/2}); } }
+  if(!faces.length)return [];
+  const outer=faces.reduce((m,f)=>Math.abs(f.area)>Math.abs(m.area)?f:m); const sg=Math.sign(outer.area);
+  return faces.filter(f=>Math.sign(f.area)!==sg&&Math.abs(f.area)>=5000); }
+
+
+// Wandgeometrie aus der kalibrierten Vorlage in den Plan übernehmen – danach ist alles normal bearbeitbar
+function convertUnderlay(){ const u=underlay; if(!u||!u.vec||!u.vec.segs.length){ toast('Diese Vorlage enthält keine Vektorlinien (Scan oder Bild) – bitte die Wände nachzeichnen.'); return; }
+  const W=(x,y)=>({x:u.x+x*u.sx,y:u.y+y*u.sy}); const S=u.vec.segs; const segs=[];
+  for(let i=0;i<S.length;i+=5){ const a=W(S[i],S[i+1]), b=W(S[i+2],S[i+3]); segs.push([a.x,a.y,b.x,b.y,S[i+4]]); }
+  const RR=u.vec.rects||[], rects=[]; for(let i=0;i<RR.length;i+=6){ const c=W(RR[i],RR[i+1]); let ux=RR[i+2]*u.sx, uy=RR[i+3]*u.sy; const L=Math.hypot(ux,uy)||1; ux/=L; uy/=L;
+    rects.push([c.x,c.y,ux,uy,RR[i+4]*Math.hypot(RR[i+2]*u.sx,RR[i+3]*u.sy),RR[i+5]*Math.hypot(RR[i+3]*u.sx,RR[i+2]*u.sy)]); }
+  let r; try{ r=detectWallsFromSegs(segs,rects); }catch(e){ console.warn(e); r={walls:[]}; }
+  if(!r.walls.length){ toast('Im PDF wurden keine Wände erkannt – bitte die Wände auf der Vorlage nachzeichnen.'); return; }
+  const wasExample=state.example, hasPlan=state.walls.length>0&&!wasExample;
+  const replace=!hasPlan||window.confirm('Den vorhandenen Plan durch den importierten ersetzen?\n\nOK = ersetzen\nAbbrechen = zum vorhandenen Plan hinzufügen');
+  checkpoint(); if(replace)state={nodes:[],walls:[],rooms:[],items:[],project:state.project,wsv:2};
+  const getN=p=>{ let n=state.nodes.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<=2); if(!n){ n={id:nid('n'),x:p.x,y:p.y}; state.nodes.push(n); } return n.id; };
+  r.walls.forEach(w=>{ const a=getN(w.a), b=getN(w.b); if(a!==b)state.walls.push({id:nid('w'),a,b,t:w.t}); });
+  try{ planarize(); }catch(_){}
+  // Räume aus geschlossenen Wandzügen, Namen aus dem PDF-Text
+  const texts=(u.vec.texts||[]).map(([t,x,y])=>({t:String(t).trim(),p:W(x,y)})).filter(o=>/[A-Za-zÄÖÜäöüß]{3,}/.test(o.t)&&!/m²|m2\b|qm\b|\bcm\b|^M\s*1|1\s*:\s*\d/i.test(o.t));
+  const faces=findFaces(state.nodes,state.walls); let nRoom=0;
+  faces.forEach(f=>{ const poly=f.nodes.map(id=>node(id)); const c=centroid(poly); const inside=texts.filter(o=>inPoly(o.p,poly));
+    inside.sort((a,b)=>Math.hypot(a.p.x-c.x,a.p.y-c.y)-Math.hypot(b.p.x-c.x,b.p.y-c.y));
+    state.rooms.push({id:nid('r'),name:inside.length?inside[0].t.slice(0,40):'Raum '+(++nRoom),nodes:f.nodes}); });
+  // Türen und Fenster in die Öffnungen setzen
+  const pick=(k,w)=>{ const opts=Object.entries(CAT).filter(([id,c])=>c.k===k); let best=null; opts.forEach(([id,c])=>{ const d=Math.abs(c.w-w); if(!best||d<best.d)best={id,d}; }); return best; };
+  let nD=0,nF=0;
+  (r.doors||[]).forEach(o=>{ const b=pick('door',o.w-2.5); if(!b)return; const it={id:nid('i'),type:b.id,name:CAT[b.id].n,x:o.x,y:o.y,w:b.d<=6?CAT[b.id].w:Math.round(o.w-2.5),d:0,rot:normRot(o.ang/deg),fx:1,fy:1,wt:o.t};
+    state.items.push(it); try{snapOpening(it);}catch(_){} nD++; });
+  (r.windows||[]).forEach(o=>{ const b=pick('window',o.w); if(!b)return; const it={id:nid('i'),type:b.id,name:b.d<=2?CAT[b.id].n:'Fenster '+fmtNum(Math.round(o.w))+' cm',x:o.x,y:o.y,w:b.d<=2?CAT[b.id].w:Math.round(o.w),d:0,rot:normRot(o.ang/deg),fx:1,fy:1,wt:o.t};
+    state.items.push(it); try{snapOpening(it);}catch(_){} nF++; });
+  u.op=Math.min(u.op,.3); saveUnderlay(); selection=null; validateSel(); commitUI(); fit();
+  toast(`${state.walls.length} Wände, ${faces.length} Räume, ${nD} Türen, ${nF} Fenster übernommen – alles bearbeitbar. Bitte mit der Vorlage abgleichen.`); }
+function offerConvert(){ if(underlay&&underlay.vec&&underlay.vec.segs.length){ if(window.confirm('Wände, Räume, Türen und Fenster aus dem PDF übernehmen?\n\nDanach ist alles wie gewohnt bearbeitbar. Das PDF bleibt zum Vergleich als blasse Vorlage darunter.'))convertUnderlay(); else toast('Vorlage bereit – Wände nachzeichnen oder später unter Datei → Vorlage umwandeln'); }
+  else toast('Vorlage kalibriert. Es ist ein Bild/Scan ohne Vektorlinien – bitte die Wände darauf nachzeichnen.'); }
 async function importPlanFile(file){
   try{
-    let src,iw,ih,ptPerPx=null,scaleN=null;
+    let src,iw,ih,ptPerPx=null,scaleN=null,vec=null;
     if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){
       toast('PDF wird geladen …'); const lib=await loadPdfJs(); const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
       let pg=1; if(doc.numPages>1){ const v=window.prompt(`Das PDF hat ${doc.numPages} Seiten. Welche Seite importieren?`,'1'); if(v===null)return; pg=Math.min(doc.numPages,Math.max(1,parseInt(v,10)||1)); }
       const page=await doc.getPage(pg); const vp1=page.getViewport({scale:1}); const sc=Math.min(5,3200/Math.max(vp1.width,vp1.height)); const vp=page.getViewport({scale:sc});
       const cvs=document.createElement('canvas'); cvs.width=Math.round(vp.width); cvs.height=Math.round(vp.height); const cx=cvs.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cvs.width,cvs.height);
       await page.render({canvasContext:cx,viewport:vp}).promise;
-      try{ const tc=await page.getTextContent(); scaleN=detectScale(tc.items.map(i=>i.str).join(' ')); }catch(_){}
+      let texts=[]; try{ const tc=await page.getTextContent(); scaleN=detectScale(tc.items.map(i=>i.str).join(' '));
+        texts=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>{ const t=i.transform, T=vp.transform, x=t[4]+(i.width||0)/2*(t[0]/Math.hypot(t[0],t[1])||1), y=t[5]+(i.width||0)/2*(t[1]/Math.hypot(t[0],t[1])||0);
+          return [i.str, Math.round((T[0]*x+T[2]*y+T[4])*10)/10, Math.round((T[1]*x+T[3]*y+T[5])*10)/10]; }); }catch(_){}
+      try{ const ol=await page.getOperatorList(); const sg=pdfExtractVectors(lib.OPS,ol,vp.transform); const flat=[]; sg.forEach(q=>flat.push(Math.round(q[0]*10)/10,Math.round(q[1]*10)/10,Math.round(q[2]*10)/10,Math.round(q[3]*10)/10,q[4]));
+        vec={segs:flat,texts,rects:(sg.rects||[]).flatMap(r=>r.map(v=>Math.round(v*1000)/1000))}; }catch(e){ console.warn('Vektoren nicht lesbar',e); }
       src=cvs.toDataURL('image/jpeg',.9); iw=cvs.width; ih=cvs.height; ptPerPx=1/sc;
     } else {
       src=await new Promise((res,rej)=>{ const rd=new FileReader(); rd.onload=()=>res(rd.result); rd.onerror=rej; rd.readAsDataURL(file); });
@@ -1435,10 +1609,10 @@ async function importPlanFile(file){
       const cx=cvs.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cvs.width,cvs.height); cx.drawImage(im,0,0,cvs.width,cvs.height); src=cvs.toDataURL('image/jpeg',.9); iw=cvs.width; ih=cvs.height;
     }
     const b=bounds(); const guess=1000/iw; const cx0=b?(b.x0+b.x1)/2:0, cy0=b?(b.y0+b.y1)/2:0;
-    let d={src,iw,ih,sx:guess,sy:guess,x:cx0-iw*guess/2,y:cy0-ih*guess/2,op:.5,show:true,name:file.name}; let calibrated=false;
+    let d={src,iw,ih,sx:guess,sy:guess,x:cx0-iw*guess/2,y:cy0-ih*guess/2,op:.5,show:true,name:file.name,vec}; let calibrated=false;
     if(scaleN&&ptPerPx&&window.confirm(`Im PDF wurde der Maßstab 1:${scaleN} gefunden.\n\nOK = Maßstab übernehmen\nAbbrechen = selbst mit 2 Referenzmaßen kalibrieren`)){
       const cmPerPx=ptPerPx*0.0352778*scaleN; d.sx=d.sy=cmPerPx; d.x=cx0-iw*cmPerPx/2; d.y=cy0-ih*cmPerPx/2; d.scaleN=scaleN; calibrated=true; }
-    ulMove=false; setUnderlay(d,()=>{ saveUnderlay(); fitUnderlay(); if(calibrated)toast(`Vorlage im Maßstab 1:${scaleN} eingefügt – jetzt Wände nachzeichnen`); else startCalib(); });
+    ulMove=false; setUnderlay(d,()=>{ saveUnderlay(); fitUnderlay(); if(calibrated)offerConvert(); else startCalib(); });
   }catch(e){ console.warn(e); toast('Die Datei konnte nicht importiert werden. Bitte ein PDF, PNG oder JPG wählen.'); }
 }
 function startCalib(){ if(!underlay)return; ulMove=false; updateUlUi(); selection=null; calib={pts:[],refs:[]}; buildPanel(); calibText(); draw(); }
@@ -1458,7 +1632,7 @@ function finishCalib(){ const u=underlay, R=calib.refs.map(r=>{ const dx=(r.b.x-
     if(cond>0.25){ const X=(c1*b2-c2*b1)/det, Y=(a1*c2-a2*c1)/det; if(X>0&&Y>0){ nsx=Math.sqrt(X); nsy=Math.sqrt(Y); note=` · Verzerrung ausgeglichen (waagerecht und senkrecht ${fmtNum(Math.round(Math.abs(nsx/nsy-1)*1000)/10)} % unterschiedlich skaliert)`; } }
     else note=` · Hinweis: die Referenzen weichen ${fmtNum(Math.round(dev*1000)/10)} % voneinander ab, Mittelwert verwendet`; }
   const ia=R[0].ia; u.sx=nsx; u.sy=nsy; u.x=R[0].a.x-ia.x*nsx; u.y=R[0].a.y-ia.y*nsy; delete u.scaleN;
-  calib=null; setBar(null); saveUnderlay(); draw(); toast('Vorlage kalibriert – jetzt Wände nachzeichnen'+note); }
+  calib=null; setBar(null); saveUnderlay(); draw(); if(note)toast('Vorlage kalibriert'+note); setTimeout(offerConvert,note?1600:0); }
 function toggleUlMove(on){ ulMove=on; updateUlUi(); if(on){ selection=null; buildPanel(); setBar('<b>Vorlage verschieben:</b> Mit einem Finger (oder der Maus) ziehen, um sie unter den Plan zu legen. Zoomen mit zwei Fingern.','Fertig',()=>toggleUlMove(false)); }
   else setBar(null); draw(); }
 function savePlanFile(ask){
@@ -1670,6 +1844,7 @@ $('#importFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)i
 $('#ulOp').oninput=e=>{ if(!underlay)return; underlay.op=e.target.value/100; draw(); }; $('#ulOp').onchange=()=>saveUnderlay();
 $('#ulShow').onclick=()=>{ if(!underlay)return; underlay.show=!underlay.show; saveUnderlay(); updateUlUi(); draw(); };
 $('#ulMove').onclick=()=>{ closeEx(); toggleUlMove(!ulMove); };
+$('#ulConvert').onclick=()=>{ closeEx(); convertUnderlay(); };
 $('#ulCalib').onclick=()=>{ closeEx(); fitUnderlay(); startCalib(); };
 $('#ulDel').onclick=()=>{ if(!window.confirm('Vorlage entfernen? Der gezeichnete Plan bleibt erhalten.'))return; closeEx(); calib=null; ulMove=false; setBar(null); setUnderlay(null); toast('Vorlage entfernt'); };
 loadUnderlayStored();
