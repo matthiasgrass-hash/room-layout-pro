@@ -14,7 +14,7 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Ausgewählte Wände, Türen, Fenster, Möbel und Räume per Stift oder Finger verschieben (Wände auch zentimetergenau); Endpunkt einer ausgewählten Wand ziehen ändert Länge und Winkel
 - Medizintechnik (Einfügen → Medizintechnik): CT GE Revolution ACT maßstäblich aus der Feasibility-Zeichnung (178,4 × 426 cm inkl. Tischverfahrweg), frei verschieb- und drehbar; im DXF auf Layer MEDIZINTECHNIK
 - Raumname frei eingeben oder aus der Auswahl wählen (Untersuchungsraum, Bedienraum, Technikraum, Arztzimmer, Warten, Umkleide); bei ausgewähltem Raum lässt sich die Beschriftung frei im Raum verschieben
-- Möbel „Arbeitsplatz mit PC“ (160×130 cm): Schreibtisch mit Monitor, Tastatur, Maus und Bürostuhl davor
+- Möbel „Arbeitsplatz mit PC“: Tischplatte 160 × 80 cm (Länge/Tiefe = Tischplatte, Maße werden angezeigt) mit Monitor, Tastatur, Maus und Bürostuhl davor
 - Maße feststellen: im Wand-Fenster „🔓 Maß feststellen“ (im Raum-Fenster für alle Wände des Raums) – die Wand behält ihre Länge, Verschieben/Strecken, das sie ändern würde, wird blockiert; Schloss-Symbol am Maß, Lösen über denselben Knopf
 - Standardgröße wechseln: auf die Beschriftung einer Tür („86 · LM 81,1“) oder eines Fensters („B 120“) tippen und die nächste Normgröße wählen – oder im Eigenschaften-Fenster unter „Standardgröße“
 - Wand zusammenführen: geteilte, gerade durchlaufende Wandstücke im Wand-Fenster wieder zu einer Wand verbinden
@@ -29,9 +29,8 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Bibliothek mit Vorschaubildern für Räume, Türen, Fenster und Möbel
 - Speichern, Speichern unter … & Öffnen (Datei → Projekt): der ganze Plan als .json-Datei – verlustfrei, klein, jederzeit wieder bearbeitbar. „Speichern unter …“ lässt Ort und Dateinamen wählen (Chrome/Edge: Systemdialog; iPad: Name eingeben, Ort im Teilen-Menü „In Dateien sichern“). Zusätzlich speichert die App automatisch im Browser.
 - Projektname (optional): erscheint im Kopf von Bild, PDF und DXF (Layer PLANKOPF) und im Dateinamen
-- Arbeitsplatz mit PC: Größe = Tischplatte (Standard 160 × 80 cm), Maße werden am Arbeitsplatz angezeigt
 - Logo im Export: GE-Logo (`ge-logo.png`) unten rechts in Bild und PDF; abschaltbar oder über „Ändern …“ durch ein eigenes Logo ersetzbar
-- Export als Bild (PNG), maßstäbliches PDF (Strichstärken und Schrift in druckgerechter Größe; Raumnamen, Flächen und Möbelbezeichnungen werden mit ausgegeben) (1:50/1:100/1:200) und CAD-Datei (DXF, mm, mit Layern)
+- Export als Bild (PNG), maßstäbliches PDF als Vektorgrafik (1:50/1:100/1:200; gestochen scharf, kleine Datei; Raumnamen, Flächen und Möbelbezeichnungen inklusive) und CAD-Datei (DXF, mm, mit Layern)
 - Alles löschen (Papierkorb oben rechts, mit Rückfrage), Rückgängig/Wiederholen, automatisches Speichern im Browser
 
 ## Bedienung
