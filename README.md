@@ -29,6 +29,7 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Bibliothek mit Vorschaubildern für Räume, Türen, Fenster und Möbel
 - Speichern, Speichern unter … & Öffnen (Datei → Projekt): der ganze Plan als .json-Datei – verlustfrei, klein, jederzeit wieder bearbeitbar. „Speichern unter …“ lässt Ort und Dateinamen wählen (Chrome/Edge: Systemdialog; iPad: Name eingeben, Ort im Teilen-Menü „In Dateien sichern“). Zusätzlich speichert die App automatisch im Browser.
 - Projektname (optional): erscheint im Kopf von Bild, PDF und DXF (Layer PLANKOPF) und im Dateinamen
+- Arbeitsplatz mit PC: Größe = Tischplatte (Standard 160 × 80 cm), Maße werden am Arbeitsplatz angezeigt
 - Logo im Export: GE-Logo (`ge-logo.png`) unten rechts in Bild und PDF; abschaltbar oder über „Ändern …“ durch ein eigenes Logo ersetzbar
 - Export als Bild (PNG), maßstäbliches PDF (Strichstärken und Schrift in druckgerechter Größe; Raumnamen, Flächen und Möbelbezeichnungen werden mit ausgegeben) (1:50/1:100/1:200) und CAD-Datei (DXF, mm, mit Layern)
 - Alles löschen (Papierkorb oben rechts, mit Rückfrage), Rückgängig/Wiederholen, automatisches Speichern im Browser

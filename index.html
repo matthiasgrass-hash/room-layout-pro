@@ -279,7 +279,7 @@ const CATALOG=[
   ['wanne','Badewanne',170,75,'tub'],['dusche','Dusche 90×90',90,90,'shower'],['wc','WC',40,65,'wc'],
   ['waschbecken','Waschbecken',60,45,'basin'],['waschmaschine','Waschmaschine',60,60,'washer']]],
  ['Arbeiten',[
-  ['arbeitsplatz','Arbeitsplatz mit PC',160,130,'workstation'],['schreibtisch','Schreibtisch',140,70,'table'],['buerostuhl','Bürostuhl',60,60,'office'],['aktenschrank','Aktenschrank',80,40,'cabinet']]],
+  ['arbeitsplatz','Arbeitsplatz mit PC',160,80,'workstation'],['schreibtisch','Schreibtisch',140,70,'table'],['buerostuhl','Bürostuhl',60,60,'office'],['aktenschrank','Aktenschrank',80,40,'cabinet']]],
  ['Medizintechnik',[
   ['ct_rev_act','CT GE Revolution ACT',178.4,426,'ctscan']]],
  ['Bauteile',[
@@ -349,10 +349,10 @@ function sample(){
 }
 
 function load(){
-  try{const raw=localStorage.getItem('grundriss.v1'); if(raw){const o=JSON.parse(raw); if(o&&o.state){state=o.state;Object.assign(settings,o.settings||{}); if(!settings.fingerMode)settings.fingerMode='auto'; delete settings.fingerDraw; (state.items||[]).forEach(it=>{ if(CAT[it.type]?.k==='door'&&[56.1,68.6,81.1,93.6,106.1].includes(it.w)){ it.w=Math.round((it.w+4.9)*10)/10; it.name=CAT[it.type].n; } }); try{planarize();}catch(_){} return;}}}catch(e){}
+  try{const raw=localStorage.getItem('grundriss.v1'); if(raw){const o=JSON.parse(raw); if(o&&o.state){state=o.state; migrateState(state); Object.assign(settings,o.settings||{}); if(!settings.fingerMode)settings.fingerMode='auto'; delete settings.fingerDraw; (state.items||[]).forEach(it=>{ if(CAT[it.type]?.k==='door'&&[56.1,68.6,81.1,93.6,106.1].includes(it.w)){ it.w=Math.round((it.w+4.9)*10)/10; it.name=CAT[it.type].n; } }); try{planarize();}catch(_){} return;}}}catch(e){}
   state=sample();
 }
-function save(){
+function save(){ state.wsv=2;
   try{localStorage.setItem('grundriss.v1',JSON.stringify({state,settings}));}catch(e){}
 }
 let opPending=false;
@@ -475,7 +475,10 @@ const PRINT={paper:'#ffffff',ink:'#111417',muted:'#2e3339',accent:'#1f46a8',soft
 const LIGHT={paper:'#ffffff',ink:'#22262b',muted:'#6a7078',accent:'#2a56c6',soft:'rgba(42,86,198,.12)',furn:'#ffffff',furnLine:'#59616b',room:'rgba(42,86,198,.04)',grid:'rgba(0,0,0,0)',gridMajor:'rgba(0,0,0,0)',sheet:'#fff'};
 
 /* ---------- Zeichnen ---------- */
-function rr(c,x,y,w,h,r){ r=Math.max(0,Math.min(r,Math.abs(w)/2,Math.abs(h)/2)); c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function rr(c,x,y,w,h,r){ r=Math.max(0,Math.min(r,Math.abs(w)/2,Math.abs(h)/2)); c.beginPath();
+  if(c.__pdf){ const sx=Math.sign(w)||1, sy=Math.sign(h)||1, rx=r*sx, ry=r*sy; // PDF-Kontext kennt kein arcTo → Bézier-Ecken
+    c.moveTo(x+rx,y); c.lineTo(x+w-rx,y); c.quadraticCurveTo(x+w,y,x+w,y+ry); c.lineTo(x+w,y+h-ry); c.quadraticCurveTo(x+w,y+h,x+w-rx,y+h);
+    c.lineTo(x+rx,y+h); c.quadraticCurveTo(x,y+h,x,y+h-ry); c.lineTo(x,y+ry); c.quadraticCurveTo(x,y,x+rx,y); c.closePath(); return; } c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
 function itemBox(it){ const k=CAT[it.type]?.k; const wt=it.wt||24;
   if(k==='door'||k==='balcony')return {x0:-it.w/2,y0:-wt/2-it.w,x1:it.w/2,y1:wt/2};
   if(k==='door2')return {x0:-it.w/2,y0:-wt/2-it.w/2,x1:it.w/2,y1:wt/2};
@@ -508,13 +511,13 @@ function drawItem(c,it,P,px,isSel){
       const path=q=>{ c.beginPath(); c.moveTo(q[1],q[2]); for(let i=3;i<q.length;i+=2)c.lineTo(q[i],q[i+1]); };
       for(const q of G.p){ if(q[0]===0&&Math.hypot(q[1]-q[q.length-2],q[2]-q[q.length-1])<0.5){ path(q); c.fill(); } } // Körper zuerst füllen
       for(const q of G.p){ const k=q[0]; path(q);
-        c.lineWidth=lw[k]*px/Math.max(sx,sy); c.strokeStyle=k===2?(c.__export?'#555b62':P.muted):k===3?(isSel?P.accent:P.muted):(isSel?P.accent:P.furnLine);
+        c.lineWidth=lw[k]*(c.__export?.6:1)*px/Math.max(sx,sy); c.strokeStyle=k===2?(c.__export?'#555b62':P.muted):k===3?(isSel?P.accent:P.muted):(isSel?P.accent:P.furnLine);
         if(k===3)c.setLineDash([6*px,4*px]); c.stroke(); if(k===3)c.setLineDash([]); }
       c.restore(); break;}
-    case 'workstation':{ const dd=d*.6, cy=y0+dd+12; // Stuhl zuerst (halb unter dem Tisch), dann Tisch, Monitor, Tastatur, Maus
+    case 'workstation':{ const dd=d, cy=y0+dd+12; // w×d = Tischplatte; Stuhl davor (halb unter dem Tisch), dann Tisch, Monitor, Tastatur, Maus
       E(0,cy,Math.min(26,w*.17),22); R(-20,cy+15,40,9,4);
       R(x0,y0,w,dd,3); const mw=Math.min(w*.42,66); R(-mw/2,y0+5,mw,4.5,1); R(-7,y0+9.5,14,6,1.5);
-      R(-23,y0+dd*.52,46,15,2); E(32,y0+dd*.52+7.5,3.5,5.5); break;}
+      const ky=Math.min(y0+dd*.52,y0+dd-19); R(-23,ky,46,15,2); E(32,ky+7.5,3.5,5.5); break;}
     case 'pillar':{ c.fillStyle=it.color||P.ink; c.fillRect(x0,y0,w,d); if(!isSel)c.strokeStyle=c.fillStyle; c.strokeRect(x0,y0,w,d); break;}
     case 'pillarRound':{ c.fillStyle=it.color||P.ink; c.beginPath(); c.ellipse(0,0,w/2,d/2,0,0,Math.PI*2); c.fill(); if(!isSel)c.strokeStyle=c.fillStyle; c.stroke(); break;}
     case 'chimney':{ c.fillStyle=it.color||P.ink; c.fillRect(x0,y0,w,d); c.strokeStyle=c.fillStyle; c.strokeRect(x0,y0,w,d); c.fillStyle=P.paper; const m=Math.min(w,d)*.22; c.fillRect(x0+m,y0+m,w-2*m,d-2*m); c.strokeStyle=P.paper; c.lineWidth=1.2*px; c.beginPath(); c.moveTo(x0+m,y0+m); c.lineTo(w/2-m,d/2-m); c.moveTo(w/2-m,y0+m); c.lineTo(x0+m,d/2-m); c.stroke(); break;}
@@ -551,7 +554,14 @@ function drawItem(c,it,P,px,isSel){
     case 'slider':{ c.fillStyle=P.paper; c.fillRect(x0,-wt/2-.5,w,wt+1); c.fillStyle=P.furn; Ln(x0,-wt/2,x0,wt/2); Ln(w/2,-wt/2,w/2,wt/2);
       R(x0,-wt*.3,w*.55,wt*.22,0); R(w/2-w*.55,wt*.08,w*.55,wt*.22,0); break;}
   }
-  if(c.__export&&it.name&&k==='ctscan'){ // CT: Beschriftung waagerecht unter dem Gerät statt mitten im Symbol
+  if(k==='workstation'){ // Maße der Tischplatte (im Export zusätzlich die Bezeichnung) – waagerecht, auf der Stuhlseite neben dem Stuhl
+    c.save(); c.scale(it.fx,it.fy); const fy=it.fy||1; c.translate(0,(d/2+36)*fy); c.rotate(-it.rot*deg);
+    const lines=[]; if(c.__export&&it.name)lines.push([it.name,`500 ${9*px}px ${fontUi}`]); lines.push([`${fmtNum(w)} × ${fmtNum(d)} cm`,`500 ${(c.__export?9:10)*px}px ${fontNum}`]);
+    const lh=12*px; let tw=0; lines.forEach(([t,f])=>{ c.font=f; tw=Math.max(tw,c.measureText(t).width); }); const th=lines.length*lh;
+    const a=it.rot*deg, ux=-Math.sin(a)*fy, uy=Math.cos(a)*fy, ext=Math.abs(ux)*tw/2+Math.abs(uy)*th/2+4*px;
+    const cx=ux*ext, cy=uy*ext-th/2+lh/2; c.textAlign='center'; c.textBaseline='middle'; c.lineJoin='round'; c.lineWidth=3*px; c.strokeStyle=P.paper;
+    lines.forEach(([t,f],li)=>{ c.font=f; const yy=cy+li*lh; c.strokeText(t,cx,yy); c.fillStyle=c.__export?P.ink:(isSel?P.accent:P.muted); c.fillText(t,cx,yy); }); c.restore(); }
+  else if(c.__export&&it.name&&k==='ctscan'){ // CT: Beschriftung waagerecht unter dem Gerät statt mitten im Symbol
     c.save(); c.scale(it.fx,it.fy); c.rotate(-it.rot*deg); const a=it.rot*deg, hy=Math.abs(Math.sin(a))*w/2+Math.abs(Math.cos(a))*d/2;
     c.font=`600 ${9*px}px ${fontUi}`; c.textAlign='center'; c.textBaseline='top'; c.lineJoin='round'; c.lineWidth=3*px; c.strokeStyle=P.paper;
     c.strokeText(it.name,0,hy+6*px); c.fillStyle=P.ink; c.fillText(it.name,0,hy+6*px); c.restore(); }
@@ -1223,8 +1233,8 @@ function buildPanel(onlyValues){
   else if(selection.type==='item'){ const it=itemById(selection.id); if(!it){panel.hidden=true;return;} const k=CAT[it.type]?.k; const op=OPENING[k];
     h=`<h2>${esc(CAT[it.type]?.n||'Objekt')}</h2>
     <div class="row"><label for="p_name">Bezeichnung</label><input id="p_name" class="wide" type="text" value="${esc(it.name)}"></div>
-    <div class="row"><label for="p_w">${k==='door'?'Türblattbreite':['door2','slider','gap','balcony'].includes(k)?'Lichtes Maß':'Breite'}</label><div class="unit" data-u="cm"><input id="p_w" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.w)}"></div></div>${op?`<div class="row"><label for="p_std">Standardgröße</label><select id="p_std"><option value="">Andere…</option>${stdSizes(k).map(w=>`<option value="${w}"${Math.abs(w-it.w)<.05?' selected':''}>${fmtNum(w)} cm</option>`).join('')}</select></div>`:''}${k==='door'?`<div class="note">Lichtes Durchgangsmaß: <b>${fmtNum(lichtMass(it))} cm</b> (DIN 18101: Türblatt − 4,9 cm)</div>`:''}
-    ${op?'':`<div class="row"><label for="p_d">Tiefe</label><div class="unit" data-u="cm"><input id="p_d" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.d)}"></div></div>`}
+    <div class="row"><label for="p_w">${k==='door'?'Türblattbreite':['door2','slider','gap','balcony'].includes(k)?'Lichtes Maß':k==='workstation'?'Tischlänge':'Breite'}</label><div class="unit" data-u="cm"><input id="p_w" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.w)}"></div></div>${op?`<div class="row"><label for="p_std">Standardgröße</label><select id="p_std"><option value="">Andere…</option>${stdSizes(k).map(w=>`<option value="${w}"${Math.abs(w-it.w)<.05?' selected':''}>${fmtNum(w)} cm</option>`).join('')}</select></div>`:''}${k==='door'?`<div class="note">Lichtes Durchgangsmaß: <b>${fmtNum(lichtMass(it))} cm</b> (DIN 18101: Türblatt − 4,9 cm)</div>`:''}
+    ${op?'':`<div class="row"><label for="p_d">${k==='workstation'?'Tischtiefe':'Tiefe'}</label><div class="unit" data-u="cm"><input id="p_d" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(it.d)}"></div></div>`}
     <div class="row"><label for="p_rot">Drehung</label><div class="unit" data-u="°"><input id="p_rot" type="text" inputmode="numeric" enterkeyhint="done" value="${it.rot}"></div></div>
     <div class="actions"><button class="btn" id="p_rl" aria-label="90 Grad nach links drehen">↺ 90°</button><button class="btn" id="p_rr" aria-label="90 Grad nach rechts drehen">↻ 90°</button></div>
     ${(k==='door'||k==='door2'||k==='balcony')?`<div class="actions"><button class="btn" id="p_fx">Anschlag wechseln</button><button class="btn" id="p_fy">Aufschlag wechseln</button></div>`:''}
@@ -1351,9 +1361,13 @@ async function saveFile(blob,name,ask){
 function savePlanFile(ask){
   const d=new Date(), pad=n=>String(n).padStart(2,'0');
   const name=`${planName()}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
-  const data={app:'grundriss',version:1,saved:d.toISOString(),state,settings:{measure:settings.measure}};
+  state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure}};
   saveFile(new Blob([JSON.stringify(data)],{type:'application/json'}),name,ask); }
 function migrateState(st){
+  // bis Version 1 umfasste der Arbeitsplatz Tisch + Stuhl (Tischtiefe = 60 %); ab Version 2 gilt w×d = Tischplatte
+  if(!st.wsv)(st.items||[]).forEach(it=>{ if(CAT[it.type]?.k!=='workstation')return; const od=it.d, nd=Math.round(od*.6*10)/10, off=-(od-nd)/2*(it.fy||1), a=(it.rot||0)*Math.PI/180;
+      it.x+=-Math.sin(a)*off; it.y+=Math.cos(a)*off; it.d=nd; });
+  st.wsv=2;
   (st.items||[]).forEach(it=>{ if(CAT[it.type]?.k==='door'&&[56.1,68.6,81.1,93.6,106.1].includes(it.w)){ it.w=Math.round((it.w+4.9)*10)/10; it.name=CAT[it.type].n; } }); }
 function openPlanFile(file){
   const rd=new FileReader();
@@ -1362,7 +1376,7 @@ function openPlanFile(file){
     const ok=st&&['nodes','walls','rooms','items'].every(k=>Array.isArray(st[k]||[]))&&Array.isArray(st.nodes)&&Array.isArray(st.walls);
     if(!ok){ toast('Diese Datei enthält keinen Grundriss. Bitte eine mit „Speichern“ erstellte .json wählen.'); return; }
     checkpoint();
-    state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]}; if(typeof st.project==='string')state.project=st.project;
+    state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]}; if(typeof st.project==='string')state.project=st.project; if(st.wsv)state.wsv=st.wsv;
     if(o.settings&&o.settings.measure)settings.measure=o.settings.measure;
     migrateState(state); try{planarize();}catch(_){}
     selection=null; validateSel(); commitUI(); fit(); toast('„'+file.name+'“ geöffnet'); };
@@ -1390,10 +1404,17 @@ function exportPdf(){
   if(!pick){ const pw=420,ph=297; let pad=60,f=1; for(let k=0;k<3;k++){ f=Math.min((pw-2*margin)/(bw0+2*pad),(ph-2*margin-footer)/(bh0+2*pad)); pad=padFor(0.026/f*10); }
     const wcm=bw0+2*pad,hcm=bh0+2*pad; f=Math.min((pw-2*margin)/wcm,(ph-2*margin-footer)/hcm); pick={fmt:'a3',o:'landscape',pw,ph,sc:null,mmW:wcm*f,mmH:hcm*f,pad,wcm,hcm}; }
   const wcm=pick.wcm, hcm=pick.hcm;
-  const pxPerCm=Math.min(4,Math.max(1.5,3000/Math.max(wcm,hcm))); const {canvas}=renderImage(0,pxPerCm,Math.max(1,0.26*wcm*pxPerCm/pick.mmW),pick.pad);
-  const doc=new window.jspdf.jsPDF({orientation:pick.o,unit:'mm',format:pick.fmt});
+  let doc=new window.jspdf.jsPDF({orientation:pick.o,unit:'mm',format:pick.fmt,compress:true});
   const x=(pick.pw-pick.mmW)/2, y=margin+(pick.ph-2*margin-footer-pick.mmH)/2;
-  doc.addImage(canvas.toDataURL('image/png'),'PNG',x,y,pick.mmW,pick.mmH);
+  // Vektorgrafik: der Plan wird direkt als PDF-Pfade gezeichnet (scharf in jeder Zoomstufe, kleine Datei)
+  const f=pick.mmW/wcm; let vecOk=false;
+  try{ const ctx=makePdfCtx(doc,pick.ph); const fN=fontNum, fU=fontUi, keep=view.s; fontNum='courier'; fontUi='helvetica';
+    try{ ctx.save(); ctx.translate(x+(pick.pad-b.x0)*f, y+(pick.pad-b.y0)*f); ctx.scale(f,f); const s2=f/0.26; view.s=s2; renderPlan(ctx,PRINT,s2,{export:true}); ctx.restore(); vecOk=true; }
+    finally{ fontNum=fN; fontUi=fU; view.s=keep; } }
+  catch(e){ console.warn('Vektor-PDF fehlgeschlagen, nutze Rasterbild',e); }
+  if(!vecOk){ doc=new window.jspdf.jsPDF({orientation:pick.o,unit:'mm',format:pick.fmt,compress:true});
+    const pxPerCm=Math.min(4,Math.max(1.5,3000/Math.max(wcm,hcm))); const {canvas}=renderImage(0,pxPerCm,Math.max(1,0.26*wcm*pxPerCm/pick.mmW),pick.pad);
+    doc.addImage(canvas.toDataURL('image/png'),'PNG',x,y,pick.mmW,pick.mmH,undefined,'FAST'); }
   // Fußzeile mit Maßstab
   const fy=pick.ph-margin; doc.setDrawColor(200); doc.line(margin,fy-footer+3,pick.pw-margin,fy-footer+3);
   doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(34,38,43); const pn=projName(); const ttl=pn||'Grundriss'; doc.text(ttl,margin,fy-3); const tx=margin+doc.getTextWidth(ttl)+4;
@@ -1407,6 +1428,60 @@ function exportPdf(){
   saveFile(doc.output('blob'),planName()+'.pdf'); }
 
 /* DXF: zeichnet die Möbelsymbole über einen aufzeichnenden Canvas-Kontext nach */
+/* PDF-Vektor-Kontext: setzt die Canvas-Befehle von renderPlan direkt in PDF-Pfade und Text um (Einheit: mm auf dem Blatt) */
+function makePdfCtx(doc,pageH){
+  const k=doc.internal.scaleFactor, W=t=>doc.internal.write(t), n=v=>(Math.round(v*1000)/1000).toString();
+  let M=[1,0,0,1,0,0], ops=[], cur=null, start=null; const stack=[];
+  const T=(x,y)=>({x:M[0]*x+M[2]*y+M[4], y:M[1]*x+M[3]*y+M[5]});
+  const P=q=>n(q.x*k)+' '+n((pageH-q.y)*k);
+  const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+  const sc=()=>Math.sqrt(Math.abs(M[0]*M[3]-M[1]*M[2]))||1;
+  const col=(str,ga)=>{ str=String(str||'#000').trim(); let r=0,g=0,b=0,a=1, m;
+    if(str[0]==='#'){ let h=str.slice(1); if(h.length===3)h=h.split('').map(c=>c+c).join(''); const v=parseInt(h.slice(0,6),16); r=v>>16&255; g=v>>8&255; b=v&255; if(h.length===8)a=parseInt(h.slice(6),16)/255; }
+    else if((m=str.match(/rgba?\(([^)]+)\)/))){ const q=m[1].split(',').map(parseFloat); [r,g,b]=q; if(q.length>3)a=q[3]; }
+    else if(str==='transparent'){ a=0; } else if(str==='white'){ r=g=b=255; }
+    a*=ga; return [r,g,b].map(v=>(v*a+255*(1-a))/255); }
+  const rgb=c=>c.map(v=>n(v)).join(' ');
+  const lineTo=(x,y)=>{ const q=T(x,y); if(!cur){ ops.push(P(q)+' m'); start=q; } else ops.push(P(q)+' l'); cur=q; cur.lx=x; cur.ly=y; };
+  const arcPts=(cx,cy,rx,ry,rot,a0,a1,ccw,first)=>{ let d=a1-a0; if(ccw){ if(d>0)d-=2*Math.PI; } else { if(d<0)d+=2*Math.PI; }
+    if(Math.abs(a1-a0)>=2*Math.PI-1e-9)d=ccw?-2*Math.PI:2*Math.PI; const N=Math.max(8,Math.ceil(Math.abs(d)/(Math.PI/64))), cr=Math.cos(rot), sr=Math.sin(rot);
+    for(let i=0;i<=N;i++){ const a=a0+d*i/N, ex=rx*Math.cos(a), ey=ry*Math.sin(a); const x=cx+ex*cr-ey*sr, y=cy+ex*sr+ey*cr; if(i===0&&first){ const q=T(x,y); ops.push(P(q)+' m'); cur=q; start=q; cur.lx=x; cur.ly=y; } else lineTo(x,y); } };
+  const fontInfo=f=>{ const m=String(f).match(/(\d+)?\s*([\d.]+)px\s*(.*)/)||[]; const wt=+(m[1]||400), size=+(m[2]||10), fam=/mono|courier/i.test(m[3]||'')?'courier':'helvetica';
+    return {size, fam, style:wt>=600?'bold':'normal'}; };
+  const clean=t=>String(t).replace(/≈/g,'~').replace(/−/g,'-').replace(/[^\x20-\x7e\xa0-\xff–—…·×²³€„“”‘’]/g,'');
+  const ctx={ __export:true, __pdf:true, font:'10px helvetica', textAlign:'start', textBaseline:'alphabetic', lineWidth:1, strokeStyle:'#000', fillStyle:'#000', lineJoin:'miter', lineCap:'butt', globalAlpha:1, _dash:[],
+    save(){ stack.push({M:M.slice(),font:this.font,textAlign:this.textAlign,textBaseline:this.textBaseline,lineWidth:this.lineWidth,strokeStyle:this.strokeStyle,fillStyle:this.fillStyle,lineJoin:this.lineJoin,lineCap:this.lineCap,globalAlpha:this.globalAlpha,_dash:this._dash}); W('q'); },
+    restore(){ const st=stack.pop(); if(!st)return; W('Q'); M=st.M; Object.assign(this,st); delete this.M; },
+    translate(x,y){M=mul(M,[1,0,0,1,x,y]);}, rotate(a){const c=Math.cos(a),s_=Math.sin(a);M=mul(M,[c,s_,-s_,c,0,0]);}, scale(x,y){M=mul(M,[x,0,0,y,0,0]);},
+    transform(a,b,c,d,e,f){M=mul(M,[a,b,c,d,e,f]);}, setTransform(){}, setLineDash(a){ this._dash=(a||[]).slice(); }, getLineDash(){ return this._dash.slice(); },
+    beginPath(){ ops=[]; cur=null; start=null; }, moveTo(x,y){ const q=T(x,y); ops.push(P(q)+' m'); cur=q; start=q; cur.lx=x; cur.ly=y; }, lineTo,
+    closePath(){ if(cur){ ops.push('h'); cur=start; } },
+    quadraticCurveTo(cpx,cpy,x,y){ if(!cur){ this.moveTo(cpx,cpy); } const x0=cur.lx,y0=cur.ly; const c1=T(x0+2/3*(cpx-x0),y0+2/3*(cpy-y0)), c2=T(x+2/3*(cpx-x),y+2/3*(cpy-y)), e=T(x,y);
+      ops.push(P(c1)+' '+P(c2)+' '+P(e)+' c'); cur=e; cur.lx=x; cur.ly=y; },
+    bezierCurveTo(a,b_,c,d,x,y){ if(!cur)this.moveTo(a,b_); const e=T(x,y); ops.push(P(T(a,b_))+' '+P(T(c,d))+' '+P(e)+' c'); cur=e; cur.lx=x; cur.ly=y; },
+    arc(x,y,r,a0,a1,ccw){ arcPts(x,y,r,r,0,a0,a1,!!ccw,!cur); },
+    ellipse(x,y,rx,ry,rot,a0,a1,ccw){ arcPts(x,y,rx,ry,rot||0,a0,a1,!!ccw,!cur); },
+    rect(x,y,w,h){ this.moveTo(x,y); lineTo(x+w,y); lineTo(x+w,y+h); lineTo(x,y+h); this.closePath(); },
+    _style(stroke){ const s_=sc(); let t='';
+      if(stroke){ t+=rgb(col(this.strokeStyle,this.globalAlpha))+' RG '+n(Math.max(0.01,this.lineWidth*s_*k))+' w '+({round:1,bevel:2}[this.lineJoin]||0)+' j '+({round:1,square:2}[this.lineCap]||0)+' J ';
+        t+='['+this._dash.map(v=>n(v*s_*k)).join(' ')+'] 0 d '; }
+      else t+=rgb(col(this.fillStyle,this.globalAlpha))+' rg '; return t; },
+    fill(rule){ if(!ops.length)return; if(col(this.fillStyle,this.globalAlpha).every(v=>v>0.999)&&String(this.fillStyle).includes('rgba')&&false)return; W(this._style(false)+ops.join(' ')+(rule==='evenodd'?' f*':' f')); },
+    stroke(){ if(!ops.length)return; W(this._style(true)+ops.join(' ')+' S'); },
+    clip(rule){ if(!ops.length)return; W(ops.join(' ')+(rule==='evenodd'?' W* n':' W n')); },
+    fillRect(x,y,w,h){ const o=ops,c0=cur,s0=start; this.beginPath(); this.rect(x,y,w,h); this.fill(); ops=o; cur=c0; start=s0; },
+    strokeRect(x,y,w,h){ const o=ops,c0=cur,s0=start; this.beginPath(); this.rect(x,y,w,h); this.stroke(); ops=o; cur=c0; start=s0; },
+    clearRect(){}, drawImage(){},
+    _font(){ const fi=fontInfo(this.font); doc.setFont(fi.fam,fi.style); const pt=fi.size*sc()*k; doc.setFontSize(pt); return {fi,pt}; },
+    measureText(t){ const {pt}=this._font(); return {width:doc.getStringUnitWidth(clean(t))*pt/k/sc()}; },
+    _text(t,x,y,mode){ t=clean(t); if(!t)return; const {fi,pt}=this._font(); const w=doc.getStringUnitWidth(t)*pt/k/sc(), sz=fi.size;
+      const ax=({center:-w/2,right:-w,end:-w}[this.textAlign]||0), dy=({middle:.35,top:.74,hanging:.7,bottom:-.22,ideographic:-.22}[this.textBaseline]||0)*sz*(fi.fam==='courier'?.85:1);
+      const q=T(x+ax,y+dy); const ang=-Math.atan2(M[1],M[0])*180/Math.PI;
+      if(mode==='stroke'){ const c=col(this.strokeStyle,this.globalAlpha).map(v=>Math.round(v*255)); doc.setDrawColor(c[0],c[1],c[2]); doc.setLineWidth(this.lineWidth*sc()); doc.setLineJoin('round'); W('[] 0 d'); }
+      else { const c=col(this.fillStyle,this.globalAlpha).map(v=>Math.round(v*255)); doc.setTextColor(c[0],c[1],c[2]); }
+      doc.text(t,q.x,q.y,{angle:Math.abs(ang)<1e-6?0:ang,renderingMode:mode==='stroke'?'stroke':'fill',baseline:'alphabetic'}); },
+    fillText(t,x,y){ this._text(t,x,y,'fill'); }, strokeText(t,x,y){ this._text(t,x,y,'stroke'); } };
+  return ctx; }
 function makeRecorder(emit){
   let M=[1,0,0,1,0,0]; const stack=[]; let path=[], cur=null, start=null;
   const T=(x,y)=>({x:M[0]*x+M[2]*y+M[4], y:M[1]*x+M[3]*y+M[5]});
