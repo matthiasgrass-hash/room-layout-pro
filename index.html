@@ -187,6 +187,16 @@ button,select,input{font:inherit;color:var(--ink)}
 .ntools i{display:block;width:18px;height:18px;border-radius:50%}
 .inkwrap{flex:1;min-height:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
 #inkCanvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#photosBtn{position:relative}.pcount{position:absolute;top:3px;right:2px;min-width:16px;height:16px;border-radius:8px;background:var(--accent);color:var(--on-accent);font:600 10px/16px var(--f-ui);padding:0 4px}
+.ntools .btn svg{width:18px;height:18px;vertical-align:-3px}
+.phgrid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;align-content:start;padding:2px}
+.phitem{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column}
+.phitem img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;cursor:zoom-in;background:#ddd}
+.phitem .pr{display:flex;gap:4px;padding:6px;align-items:center}
+.phitem input{flex:1;min-width:0;min-height:36px;font-size:15px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:var(--ink);padding:0 8px}
+.phitem .btn{min-width:36px;min-height:36px;width:36px;padding:0;color:var(--danger)}
+.phempty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px 12px;font-size:14px}
+#phZoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
 #notesBtn{position:relative}.ndot{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .pdfcard .actions .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .overlay img{max-width:100%;max-height:70vh;border:1px solid var(--line);border-radius:8px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;background:#fff}
@@ -204,7 +214,7 @@ button,select,input{font:inherit;color:var(--ink)}
   .panel{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-height:45%}
 }
 @media (max-width:720px){.overlay .actions .btn.primary{font-size:15px;width:auto;padding:0 14px}}
-@media (max-width:480px){#themeBtn{display:none}} /* Hell/Dunkel bleibt in den Einstellungen */
+@media (max-width:480px){#themeBtn,.bar .brand{display:none}} /* Hell/Dunkel bleibt in den Einstellungen */
 @media (max-width:380px){.bar{gap:4px} .bar .btn.icon,.bar .btn.primary{width:35px;min-width:35px}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -226,6 +236,7 @@ button,select,input{font:inherit;color:var(--ink)}
       <button class="btn icon" id="themeBtn" title="Hell / Dunkel" aria-label="Hell oder dunkel umschalten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg></button>
       <button class="btn icon" id="settingsBtn" title="Einstellungen" aria-label="Einstellungen" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
       <button class="btn icon" id="fit" title="Ganzen Plan zeigen" aria-label="Einpassen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="btn icon" id="photosBtn" title="Fotos" aria-label="Fotos zum Projekt" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="pcount" hidden></span></button>
       <button class="btn icon" id="notesBtn" title="Notizen" aria-label="Notizen zum Projekt" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span class="ndot" hidden></span></button>
       <button class="btn primary" id="export" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Datei</button>
     </div>
@@ -314,6 +325,16 @@ button,select,input{font:inherit;color:var(--ink)}
       <div class="actions"><button class="btn" id="notesClear">Seite leeren</button><button class="btn primary" id="notesClose">Fertig</button></div>
     </div>
   </div>
+  <div class="overlay" id="photosOverlay" hidden role="dialog" aria-labelledby="photosTitle">
+    <div class="card notescard">
+      <div class="pdfhead"><div><strong id="photosTitle">Fotos</strong><div class="note" id="photosInfo"></div></div></div>
+      <div class="ntools"><button class="btn" id="phTake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/></svg> Foto aufnehmen</button><button class="btn" id="phPick">Aus Mediathek / Datei …</button></div>
+      <input type="file" id="phCam" accept="image/*" capture="environment" hidden><input type="file" id="phLib" accept="image/*" multiple hidden>
+      <div class="phgrid" id="phGrid"></div>
+      <div class="actions"><button class="btn" id="phClearAll">Alle Fotos löschen</button><button class="btn primary" id="photosClose">Fertig</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="phZoom" hidden role="dialog" aria-label="Foto groß"><img id="phZoomImg" alt=""></div>
   <div class="overlay" id="overlay" hidden>
     <div class="card">
       <div class="row"><strong>Grundriss als Bild</strong><button class="btn" id="closeOverlay">Schließen</button></div>
@@ -1083,7 +1104,7 @@ window.addEventListener('keydown',e=>{
   const inField=/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
   if(e.code==='Space'&&!inField)spaceDown=true;
   if(inField)return;
-  if(!document.getElementById('notesOverlay').hidden)return;
+  if(!document.getElementById('notesOverlay').hidden||!document.getElementById('photosOverlay').hidden)return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault(); e.shiftKey?redo():undo(); return;}
   if((e.key==='Delete'||e.key==='Backspace')&&selection){e.preventDefault(); deleteSel();}
   if(e.key==='Escape'){select(null);}
@@ -1710,7 +1731,7 @@ function toggleUlMove(on){ ulMove=on; updateUlUi(); if(on){ selection=null; buil
 function savePlanFile(ask){
   const d=new Date(), pad=n=>String(n).padStart(2,'0');
   const name=`${planName()}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
-  state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure},underlay:ulData(),notes:notesData()};
+  state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure},underlay:ulData(),notes:notesData(),photos:photos.length?photos:undefined};
   saveFile(new Blob([JSON.stringify(data)],{type:'application/json'}),name,ask); }
 function migrateState(st){
   // bis Version 1 umfasste der Arbeitsplatz Tisch + Stuhl (Tischtiefe = 60 %); ab Version 2 gilt w×d = Tischplatte
@@ -1728,7 +1749,7 @@ function openPlanFile(file){
     state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]}; if(typeof st.project==='string')state.project=st.project; if(st.wsv)state.wsv=st.wsv;
     if(o.settings&&o.settings.measure)settings.measure=o.settings.measure;
     migrateState(state); try{planarize();}catch(_){}
-    setNotes(o.notes||null); calib=null; ulMove=false; setBar(null); setUnderlay(o.underlay||null,()=>saveUnderlay()); if(!o.underlay)saveUnderlay();
+    setNotes(o.notes||null); setPhotos(Array.isArray(o.photos)?o.photos:[]); calib=null; ulMove=false; setBar(null); setUnderlay(o.underlay||null,()=>saveUnderlay()); if(!o.underlay)saveUnderlay();
     selection=null; validateSel(); commitUI(); fit(); toast('„'+file.name+'“ geöffnet'); };
   rd.onerror=()=>toast('Datei konnte nicht gelesen werden. Bitte erneut versuchen.');
   rd.readAsText(file); }
@@ -1775,8 +1796,22 @@ function exportPdf(){
   if(logoOn()){ const lh=10, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',rx-lw,fy-lh+0.5,lw,lh); rx-=lw+6; }catch(_){} }
   if(pick.sc){ const one=1000/pick.sc; const sx=rx-one; doc.setDrawColor(34,38,43); doc.setLineWidth(.3);
     doc.line(sx,fy-3,sx+one,fy-3); doc.line(sx,fy-4.5,sx,fy-3); doc.line(sx+one,fy-4.5,sx+one,fy-3); doc.text('1 m',sx+one/2,fy-5.5,{align:'center'}); }
-  const np=addNotesPages(doc);
-  showPdfPreview(doc.output('blob'),planName()+'.pdf',`${pick.fmt.toUpperCase()} ${pick.o==='landscape'?'quer':'hoch'} · ${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich (Plan zu groß für A3 1:200)'}${np?` · ${1+np} Seiten (mit Notizen)`:''}`); }
+  const np=addNotesPages(doc)+addPhotoPages(doc);
+  const extra=[notesData()?'Notizen':'',photos.length?photos.length+' Foto'+(photos.length>1?'s':''):''].filter(Boolean).join(', ');
+  showPdfPreview(doc.output('blob'),planName()+'.pdf',`${pick.fmt.toUpperCase()} ${pick.o==='landscape'?'quer':'hoch'} · ${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich (Plan zu groß für A3 1:200)'}${np?` · ${1+np} Seiten (mit ${extra})`:''}`); }
+// Fotos: zwei pro A4-Seite, mit Nummer und Beschriftung
+function addPhotoPages(doc){ if(!photos.length)return 0; const PW=210, PH=297, M=18, CW=PW-2*M, pn=projName(), date=new Date().toLocaleDateString('de-DE'); let pages=0;
+  const slotH=(PH-2*M-21-8)/2;
+  photos.forEach((ph,i)=>{ if(i%2===0){ doc.addPage('a4','portrait'); pages++; doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(34,38,43); doc.text('Fotos',M,M+4);
+      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(106,112,120); doc.text([pn,date].filter(Boolean).join(' · ')+(pages>1?' · Fortsetzung':''),M,M+9.5);
+      if(logoOn()){ const lh=11, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',PW-M-lw,M-3,lw,lh); }catch(_){} }
+      doc.setDrawColor(200); doc.setLineWidth(.3); doc.line(M,M+13,PW-M,M+13); }
+    const top=M+21+(i%2)*(slotH+8), capH=8, maxH=slotH-capH; const r=Math.min(CW/ph.w,maxH/ph.h), w=ph.w*r, h=ph.h*r, x=M+(CW-w)/2;
+    try{ doc.addImage(ph.data,'JPEG',x,top,w,h,'ph'+i,'NONE'); }catch(e){ console.warn('Foto im PDF',e); }
+    doc.setDrawColor(210); doc.setLineWidth(.2); doc.rect(x,top,w,h,'S');
+    doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(34,38,43); const lab='Foto '+(i+1); doc.text(lab,x,top+h+5);
+    const cap=(ph.caption||'').replace(/[^ -ÿ–—‘-„•…€]/g,''); if(cap){ doc.setFont('helvetica','normal'); doc.setTextColor(70,76,84); doc.text(doc.splitTextToSize(cap,w-doc.getTextWidth(lab)-4)[0],x+doc.getTextWidth(lab)+3,top+h+5); } });
+  return pages; }
 // Notizen als eigene A4-Seite(n) hinter dem Plan: erst der Text, dann die Handskizze als Vektorstriche
 function addNotesPages(doc){ const d=notesData(); if(!d)return 0; const text=(d.text||'').replace(/\s+$/,''), ink=d.ink||[]; if(!text&&!ink.length)return 0;
   const PW=210, PH=297, M=18, CW=PW-2*M; let pages=0, y=0; const pn=projName(), date=new Date().toLocaleDateString('de-DE');
@@ -2020,6 +2055,42 @@ $('#notesOverlay').addEventListener('pointerdown',e=>{ if(e.target.id==='notesOv
 $('#notesClear').onclick=()=>{ const ink=settings.notesTab==='ink'; if(ink?!notes.ink.length:!notes.text)return;
   if(!confirm(ink?'Alle Striche der Skizze löschen?':'Den gesamten Notiztext löschen?'))return; if(ink)notes.ink=[]; else { txtSnap(true); txtSet('',0); } saveNotes(); drawInk(); };
 window.addEventListener('resize',()=>{ if(!$('#notesOverlay').hidden&&settings.notesTab==='ink')inkFit(); });
+/* ---------- Fotos: stark verkleinert (max. 1024 px, JPEG 55 %), lokal in IndexedDB, in der Projektdatei und im PDF ---------- */
+let photos=[]; const PH_MAX=1024, PH_Q=0.55;
+function idb(){ return new Promise((res,rej)=>{ if(!window.indexedDB)return rej(new Error('kein IndexedDB')); const r=indexedDB.open('grundriss',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); }
+async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+function savePhotos(){ idbSet('photos',photos).catch(e=>{ console.warn(e); toast('Fotos konnten lokal nicht gesichert werden – bitte das Projekt mit „Speichern“ sichern'); }); updatePhotoBadge(); }
+function updatePhotoBadge(){ const c=$('.pcount'); c.hidden=!photos.length; c.textContent=photos.length; }
+function setPhotos(arr){ photos=(arr||[]).filter(p=>p&&typeof p.data==='string'&&p.data.startsWith('data:image/jpeg')&&p.w>0&&p.h>0).map(p=>({id:p.id||nid('f'),data:p.data,w:p.w,h:p.h,caption:String(p.caption||''),t:p.t||Date.now()}));
+  savePhotos(); if(!$('#photosOverlay').hidden)renderPhotos(); }
+idbGet('photos').then(a=>{ if(Array.isArray(a)){ photos=a; updatePhotoBadge(); } }).catch(()=>{});
+function shrinkPhoto(file){ return new Promise((res,rej)=>{ const url=URL.createObjectURL(file), im=new Image();
+  im.onload=()=>{ const k=Math.min(1,PH_MAX/Math.max(im.naturalWidth,im.naturalHeight)), w=Math.max(1,Math.round(im.naturalWidth*k)), h=Math.max(1,Math.round(im.naturalHeight*k));
+    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.imageSmoothingQuality='high'; x.drawImage(im,0,0,w,h); URL.revokeObjectURL(url);
+    res({id:nid('f'),data:c.toDataURL('image/jpeg',PH_Q),w,h,caption:'',t:Date.now()}); };
+  im.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error('Bild nicht lesbar')); }; im.src=url; }); }
+async function addPhotoFiles(files){ let n=0, bad=0; for(const f of files){ try{ photos.push(await shrinkPhoto(f)); n++; }catch(e){ bad++; } }
+  if(n){ savePhotos(); renderPhotos(); const last=$('#phGrid').lastElementChild; if(last)last.scrollIntoView({block:'nearest'}); }
+  toast(bad?`${bad} Bild(er) konnten nicht gelesen werden (z. B. HEIC am PC) – bitte als JPEG wählen`:`${n} Foto${n>1?'s':''} hinzugefügt (verkleinert)`); }
+function phSize(){ const b=photos.reduce((s,p)=>s+p.data.length*0.75,0); return b>1e6?(b/1e6).toFixed(1).replace('.',',')+' MB':Math.round(b/1e3)+' KB'; }
+function renderPhotos(){ const g=$('#phGrid'); $('#photosInfo').textContent=photos.length?`${photos.length} Foto${photos.length>1?'s':''} · zusammen ca. ${phSize()} · kommen mit ins PDF`:'Fotos werden verkleinert in der Projektdatei gespeichert und im PDF angehängt';
+  $('#phClearAll').disabled=!photos.length;
+  if(!photos.length){ g.innerHTML='<div class="phempty">Noch keine Fotos. „Foto aufnehmen“ öffnet auf dem iPad die Kamera.</div>'; return; }
+  g.innerHTML=photos.map((p,i)=>`<div class="phitem" data-id="${p.id}"><img src="${p.data}" alt="Foto ${i+1}"><div class="pr"><input type="text" value="${esc(p.caption)}" placeholder="Foto ${i+1} – Beschriftung" aria-label="Beschriftung Foto ${i+1}" enterkeyhint="done"><button class="btn" title="Foto löschen" aria-label="Foto ${i+1} löschen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></div>`).join('');
+  g.querySelectorAll('.phitem').forEach(el=>{ const p=photos.find(x=>x.id===el.dataset.id); const inp=el.querySelector('input');
+    inp.oninput=()=>{ p.caption=inp.value; clearTimeout(inp._t); inp._t=setTimeout(savePhotos,400); }; inp.onkeydown=e=>{ if(e.key==='Enter')inp.blur(); };
+    el.querySelector('img').onclick=()=>{ $('#phZoomImg').src=p.data; $('#phZoom').hidden=false; };
+    el.querySelector('.btn').onclick=()=>{ if(!confirm('Dieses Foto löschen?'))return; photos=photos.filter(x=>x!==p); savePhotos(); renderPhotos(); }; }); }
+function openPhotos(){ closePopovers(); renderPhotos(); $('#photosOverlay').hidden=false; $('#photosBtn').setAttribute('aria-expanded','true'); }
+function closePhotos(){ $('#photosOverlay').hidden=true; $('#photosBtn').setAttribute('aria-expanded','false'); }
+$('#photosBtn').onclick=()=>{ if($('#photosOverlay').hidden)openPhotos(); else closePhotos(); };
+$('#photosClose').onclick=closePhotos;
+$('#photosOverlay').addEventListener('pointerdown',e=>{ if(e.target.id==='photosOverlay')closePhotos(); });
+$('#phZoom').addEventListener('click',()=>{ $('#phZoom').hidden=true; });
+$('#phTake').onclick=()=>$('#phCam').click(); $('#phPick').onclick=()=>$('#phLib').click();
+['#phCam','#phLib'].forEach(q=>$(q).onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; if(fs.length)addPhotoFiles(fs); });
+$('#phClearAll').onclick=()=>{ if(!photos.length||!confirm(`Alle ${photos.length} Fotos löschen?`))return; photos=[]; savePhotos(); renderPhotos(); };
 $('#pdfSave').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name); };
 $('#pdfSaveAs').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name,true); };
 $('#pdfZoom').onclick=()=>{ const v=$('#pdfView'), on=!v.classList.contains('zoom'); v.classList.toggle('zoom',on); $('#pdfZoom').setAttribute('aria-pressed',on); $('#pdfZoom').textContent=on?'Ganze Seite':'Vergrößern'; };
@@ -2035,6 +2106,8 @@ function closePopovers(){ let any=false;
   if(!$('#overlay').hidden){ $('#overlay').hidden=true; any=true; }
   if(!$('#pdfOverlay').hidden){ closePdfPreview(); any=true; }
   if(!$('#notesOverlay').hidden){ closeNotes(); any=true; }
+  if(!$('#photosOverlay').hidden){ closePhotos(); any=true; }
+  if(!$('#phZoom').hidden){ $('#phZoom').hidden=true; any=true; }
   if(!sizeMenu.hidden){ sizeMenu.hidden=true; any=true; }
   $('#hint').hidden=true; // Hinweis für diese Sitzung ausblenden
   return any; }
