@@ -172,6 +172,7 @@ button,select,input{font:inherit;color:var(--ink)}
 .pdfhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .pdfhead .note{margin-top:2px}
 .pdfview{flex:1 1 0;min-height:0;overflow:auto;background:#e9ebee;border:1px solid var(--line);border-radius:8px;padding:12px;position:relative;-webkit-overflow-scrolling:touch}
+.pdfview canvas.pdfextra{width:min(100%,760px);margin-top:16px}
 .pdfview canvas{display:block;width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .pdfview.zoom canvas{width:220%;max-width:none}
 .pdfcard .actions{flex:none}
@@ -1774,15 +1775,41 @@ function exportPdf(){
   if(logoOn()){ const lh=10, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',rx-lw,fy-lh+0.5,lw,lh); rx-=lw+6; }catch(_){} }
   if(pick.sc){ const one=1000/pick.sc; const sx=rx-one; doc.setDrawColor(34,38,43); doc.setLineWidth(.3);
     doc.line(sx,fy-3,sx+one,fy-3); doc.line(sx,fy-4.5,sx,fy-3); doc.line(sx+one,fy-4.5,sx+one,fy-3); doc.text('1 m',sx+one/2,fy-5.5,{align:'center'}); }
-  showPdfPreview(doc.output('blob'),planName()+'.pdf',`${pick.fmt.toUpperCase()} ${pick.o==='landscape'?'quer':'hoch'} · ${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich (Plan zu groß für A3 1:200)'}`); }
+  const np=addNotesPages(doc);
+  showPdfPreview(doc.output('blob'),planName()+'.pdf',`${pick.fmt.toUpperCase()} ${pick.o==='landscape'?'quer':'hoch'} · ${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich (Plan zu groß für A3 1:200)'}${np?` · ${1+np} Seiten (mit Notizen)`:''}`); }
+// Notizen als eigene A4-Seite(n) hinter dem Plan: erst der Text, dann die Handskizze als Vektorstriche
+function addNotesPages(doc){ const d=notesData(); if(!d)return 0; const text=(d.text||'').replace(/\s+$/,''), ink=d.ink||[]; if(!text&&!ink.length)return 0;
+  const PW=210, PH=297, M=18, CW=PW-2*M; let pages=0, y=0; const pn=projName(), date=new Date().toLocaleDateString('de-DE');
+  const newPage=()=>{ doc.addPage('a4','portrait'); pages++; doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(34,38,43); doc.text('Notizen',M,M+4);
+    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(106,112,120); doc.text([pn,date].filter(Boolean).join(' · ')+(pages>1?' · Fortsetzung':''),M,M+9.5);
+    if(logoOn()){ const lh=11, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',PW-M-lw,M-3,lw,lh); }catch(_){} }
+    doc.setDrawColor(200); doc.setLineWidth(.3); doc.line(M,M+13,PW-M,M+13); y=M+21; };
+  newPage();
+  if(text){ doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(34,38,43); const lh=5.4;
+    const lines=doc.splitTextToSize(text.replace(/[^\n\u0020-\u00ff\u2013\u2014\u2018-\u201e\u2022\u2026\u20ac]/g,''),CW);
+    lines.forEach(l=>{ if(y>PH-M){ newPage(); doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(34,38,43); } doc.text(l,M,y); y+=lh; }); y+=4; }
+  if(ink.length){ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; ink.forEach(st=>{ for(let i=0;i<st.p.length;i+=2){ x0=Math.min(x0,st.p[i]); x1=Math.max(x1,st.p[i]); y0=Math.min(y0,st.p[i+1]); y1=Math.max(y1,st.p[i+1]); } });
+    const pad=12; x0-=pad; y0-=pad; x1+=pad; y1+=pad; const bw=x1-x0, bh=y1-y0;
+    let avail=PH-M-y-6; if(text&&avail<70){ newPage(); avail=PH-M-y-6; }
+    if(text){ doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(106,112,120); doc.text('Skizze',M,y); y+=4; avail-=4; }
+    const k=Math.min(CW/bw, avail/bh, CW/1000*1.25), w=bw*k, h=bh*k;
+    doc.setDrawColor(220); doc.setLineWidth(.2); doc.roundedRect(M,y,CW,h,2,2,'S');
+    const ctx=makePdfCtx(doc,PH); ctx.save(); ctx.translate(M+(CW-w)/2-x0*k, y-y0*k); ctx.scale(k,k); ctx.lineCap='round'; ctx.lineJoin='round';
+    ink.forEach(st=>{ const p=st.p; if(p.length<2)return; ctx.strokeStyle=st.c||'#1d2733'; ctx.lineWidth=st.w||3; ctx.beginPath(); ctx.moveTo(p[0],p[1]);
+      if(p.length===2)ctx.lineTo(p[0]+.1,p[1]); for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]); ctx.stroke(); });
+    ctx.restore(); }
+  return pages; }
 let pdfPrev=null;
 async function showPdfPreview(blob,name,info){ pdfPrev={blob,name}; const ov=$('#pdfOverlay'), cv2=$('#pdfCanvas'), view=$('#pdfView');
   $('#pdfInfo').textContent=name+' · '+info; $('#pdfWait').hidden=false; $('#pdfWait').textContent='Vorschau wird erstellt …'; cv2.hidden=true; view.classList.remove('zoom'); $('#pdfZoom').setAttribute('aria-pressed','false'); $('#pdfZoom').textContent='Vergrößern';
-  view.querySelectorAll('iframe').forEach(f=>f.remove()); ov.hidden=false; $('#pdfSave').focus();
+  view.querySelectorAll('iframe,canvas.pdfextra').forEach(f=>f.remove()); ov.hidden=false; $('#pdfSave').focus();
   try{ const lib=await loadPdfJs(); const d=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise; const page=await d.getPage(1);
     const vp1=page.getViewport({scale:1}); const target=Math.min(3600,Math.max(1600,view.clientWidth*(window.devicePixelRatio||1)*2.2)); const vp=page.getViewport({scale:target/vp1.width});
     cv2.width=Math.round(vp.width); cv2.height=Math.round(vp.height); const cx=cv2.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv2.width,cv2.height);
-    await page.render({canvasContext:cx,viewport:vp}).promise; if(pdfPrev&&pdfPrev.blob===blob){ cv2.hidden=false; $('#pdfWait').hidden=true; } }
+    await page.render({canvasContext:cx,viewport:vp}).promise; if(pdfPrev&&pdfPrev.blob===blob){ cv2.hidden=false; $('#pdfWait').hidden=true; }
+    for(let i=2;i<=d.numPages;i++){ if(!pdfPrev||pdfPrev.blob!==blob)break; const pg=await d.getPage(i), v1=pg.getViewport({scale:1}), vpi=pg.getViewport({scale:Math.min(2400,target*.8)/v1.width});
+      const c3=document.createElement('canvas'); c3.className='pdfextra'; c3.width=Math.round(vpi.width); c3.height=Math.round(vpi.height); const x3=c3.getContext('2d'); x3.fillStyle='#fff'; x3.fillRect(0,0,c3.width,c3.height);
+      await pg.render({canvasContext:x3,viewport:vpi}).promise; view.appendChild(c3); } }
   catch(e){ console.warn('PDF-Vorschau',e); // Rückfall: Browser-eigene PDF-Anzeige
     const fr=document.createElement('iframe'); fr.src=URL.createObjectURL(blob); fr.title='PDF-Vorschau'; fr.style.cssText='width:100%;height:100%;border:0;background:#fff'; $('#pdfWait').hidden=true; view.appendChild(fr); } }
 function closePdfPreview(){ $('#pdfOverlay').hidden=true; pdfPrev=null; }
