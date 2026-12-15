@@ -63,7 +63,7 @@ Sobald ein Apple Pencil benutzt wird, zeichnet nur noch der Stift und ein Finger
 
 Danach startet „MedPlan“ mit eigenem Symbol im Vollbild ohne Browserleiste. Nach dem ersten Start funktioniert die App auch **ohne Internet** (Zeichnen, Speichern, PDF-Export, PDF-Import); Updates werden beim nächsten Start mit Internet automatisch geladen. Pläne, Notizen und Fotos liegen lokal auf dem Gerät – für eine Sicherung „Datei → Speichern“ nutzen.
 
-Technik: `manifest.webmanifest` (Name, Symbole, Vollbild), `sw.js` (Offline-Speicher), Symbole in `icons/`.
+Technik: `manifest.webmanifest` (Name, Symbole, Vollbild), `sw.js` (Offline-Speicher), Symbole in `icons/` (Vorlage als SVG in `icons/src/`). Wurde die App schon vorher zum Home-Bildschirm hinzugefügt, zeigt iOS ein neues Symbol erst nach Entfernen und erneutem Hinzufügen.
 
 ## Online stellen (GitHub Pages)
 
