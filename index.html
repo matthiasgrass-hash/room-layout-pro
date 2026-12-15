@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Grundriss">
+<meta name="apple-mobile-web-app-title" content="MedPlan">
 <meta name="theme-color" content="#f3f4f1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
-<title>Grundriss-Skizze</title>
+<title>MedPlan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -228,7 +228,7 @@ button,select,input{font:inherit;color:var(--ink)}
   <canvas id="plan" aria-label="Zeichenfläche für den Grundriss"></canvas>
 
   <header class="bar" id="bar">
-    <div class="pill brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3z"/><path d="M3 12h7v9M14 3v6h7"/></svg><span>Grundriss</span></div>
+    <div class="pill brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3z"/><path d="M3 12h7v9M14 3v6h7"/></svg><span>MedPlan</span></div>
     <div class="pill" role="group" aria-label="Verlauf">
       <button class="btn icon" id="undo" title="Rückgängig" aria-label="Rückgängig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>
       <button class="btn icon" id="redo" title="Wiederholen" aria-label="Wiederholen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button>
@@ -1797,7 +1797,7 @@ function exportPdf(){
   doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(34,38,43); const pn=projName(); const ttl=pn||'Grundriss'; doc.text(ttl,margin,fy-3); const tx=margin+doc.getTextWidth(ttl)+4;
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(106,112,120);
   const area=state.rooms.reduce((s,r)=>s+roomArea(r),0);
-  doc.text(`${pn?'Grundriss · ':''}${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich'} · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'}${area?` · Fläche gesamt ${fmtArea(area)}`:''} · ${new Date().toLocaleDateString('de-DE')}`,tx,fy-3);
+  doc.text(`${pn?'Grundriss · ':''}${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich'} · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'}${area?` · Fläche gesamt ${fmtArea(area)}`:''} · ${new Date().toLocaleDateString('de-DE')} · erstellt mit MedPlan`,tx,fy-3);
   let rx=pick.pw-margin;
   if(logoOn()){ const lh=10, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',rx-lw,fy-lh+0.5,lw,lh); rx-=lw+6; }catch(_){} }
   if(pick.sc){ const one=1000/pick.sc; const sx=rx-one; doc.setDrawColor(34,38,43); doc.setLineWidth(.3);
