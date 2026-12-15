@@ -84,7 +84,6 @@ button,select,input{font:inherit;color:var(--ink)}
 .tile b{font-size:12px;font-weight:500;line-height:1.25}
 .tile small{font-family:var(--f-num);font-size:10.5px;color:var(--muted)}
 
-.zoom{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:3}
 .zoomval{min-width:58px;text-align:center;font-family:var(--f-num);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .settings{position:absolute;max-height:calc(100% - var(--bar-b,76px) - 12px);overflow-y:auto;overscroll-behavior:contain;right:max(12px,env(safe-area-inset-right,0px));top:var(--bar-b,76px);width:300px;max-width:calc(100% - 24px);z-index:4;background:var(--chrome);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:14px;display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .settings .toggle{padding:0;color:var(--ink)}
@@ -106,11 +105,11 @@ button,select,input{font:inherit;color:var(--ink)}
 .panel h2 small{margin-left:auto;font-weight:400;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
 .pmin{width:34px;min-height:34px;height:34px;flex:none;margin:-6px -6px -6px 0}
 .pmin svg{width:18px;height:18px}
-.pmin .pplus{display:none}
+.pmin svg{transition:transform .15s}
 .panel.min{gap:0;padding:8px 14px;overflow:hidden}
 .panel.min>:not(h2){display:none}
 .panel.min h2{cursor:pointer}
-.panel.min .pmin .pplus{display:inline}
+.panel.min .pmin svg{transform:rotate(180deg)}
 .row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .row label{color:var(--muted);font-size:13px}
 .row input,.row select{font-size:16px;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--sheet);padding:0 10px;width:120px}
@@ -179,14 +178,17 @@ button,select,input{font:inherit;color:var(--ink)}
 @media (max-width:900px){.hint{display:none}}
 @media (max-width:720px){
   .brand span{display:none}
+  .bar{gap:6px}
+  .bar .btn.icon,.bar .btn.primary{width:38px;min-width:38px}
+  .brand{padding:4px 8px}
   .btn.primary{padding:0;width:42px;font-size:0;gap:0}
   .rail{top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:max(12px,env(safe-area-inset-left,0px));transform:none;flex-direction:row}
   .tool{width:60px;min-height:54px}
   .rail-sep{width:1px;height:auto;margin:8px 2px}
-  .zoom{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   .library{left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));width:auto;top:30%;bottom:0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
-  .panel{left:max(12px,env(safe-area-inset-left,0px));right:calc(max(12px,env(safe-area-inset-right,0px)) + 60px);width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-height:45%}
+  .panel{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-height:45%}
 }
+@media (max-width:380px){.bar{gap:4px} .bar .btn.icon,.bar .btn.primary{width:35px;min-width:35px}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 
@@ -206,6 +208,7 @@ button,select,input{font:inherit;color:var(--ink)}
       <button class="btn icon" id="clearBtn" title="Alles löschen" aria-label="Alles löschen" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
       <button class="btn icon" id="themeBtn" title="Hell / Dunkel" aria-label="Hell oder dunkel umschalten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg></button>
       <button class="btn icon" id="settingsBtn" title="Einstellungen" aria-label="Einstellungen" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+      <button class="btn icon" id="fit" title="Ganzen Plan zeigen" aria-label="Einpassen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button class="btn primary" id="export" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Datei</button>
     </div>
   </header>
@@ -228,9 +231,6 @@ button,select,input{font:inherit;color:var(--ink)}
     <div class="lib-body" id="libBody"></div>
   </section>
 
-  <div class="zoom pill" aria-label="Zoom">
-    <button class="btn icon" id="fit" title="Ganzen Plan zeigen" aria-label="Einpassen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-  </div>
   <div class="settings" id="exportMenu" hidden>
     <strong>Projekt</strong>
     <div class="projfield"><label for="projName">Projektname (optional) – erscheint in Bild, PDF und CAD</label><input id="projName" type="text" enterkeyhint="done" autocomplete="off" placeholder="z. B. Praxis Müller, CT-Raum"></div>
@@ -755,7 +755,7 @@ function draw(){
     c.strokeText(dragHint.t,dragHint.x+12*px,dragHint.y-10*px); c.fillText(dragHint.t,dragHint.x+12*px,dragHint.y-10*px); }
   // Maßstab
   c.setTransform(DPR,0,0,DPR,0,0); const steps=[50,100,200,500,1000]; let st=steps.find(v=>v*s>=70)||1000; const L=st*s;
-  const bx=VW-L-28, by=VH-(VW<720?150:84);
+  const bx=VW-L-28, by=VH-(VW<720?110:36);
   c.strokeStyle=pal.ink; c.lineWidth=1.5; c.beginPath(); c.moveTo(bx,by-5);c.lineTo(bx,by);c.lineTo(bx+L,by);c.lineTo(bx+L,by-5);c.stroke();
   c.font=`500 11px ${fontNum}`; c.fillStyle=pal.muted; c.textAlign='center'; c.textBaseline='bottom'; c.fillText(st>=100?(st/100)+' m':st+' cm',bx+L/2,by-4);
 }
@@ -1252,7 +1252,7 @@ let anchorPref='a';
 function applyPanelMin(){ const m=!!settings.panelMin; panel.classList.toggle('min',m); const b=panel.querySelector('.pmin');
   if(b){ b.setAttribute('aria-expanded',!m); b.setAttribute('aria-label',m?'Fenster aufklappen':'Fenster minimieren'); b.title=m?'Aufklappen':'Minimieren'; } }
 function addPanelMin(){ const h2=panel.querySelector('h2'); if(!h2)return; const b=document.createElement('button'); b.type='button'; b.className='btn icon pmin';
-  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path class="pplus" d="M12 5v14"/></svg>';
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
   b.onclick=e=>{ e.stopPropagation(); settings.panelMin=!settings.panelMin; save(); applyPanelMin(); };
   h2.onclick=()=>{ if(settings.panelMin){ settings.panelMin=false; save(); applyPanelMin(); } };
   h2.appendChild(b); applyPanelMin(); }
