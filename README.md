@@ -46,7 +46,9 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 |---|---|
 | Stift oder Finger ziehen | Wand zeichnen |
 | Tippen | Wand, Raum oder Möbel auswählen |
-| Zwei Finger | Zoomen |
+| Zwei Finger / Mausrad | Zoomen (das Symbol unten rechts zeigt den ganzen Plan) |
+
+Das Seitenfenster (Wand, Raum, Objekt) lässt sich über „–“ in der Titelzeile auf diese Zeile minimieren; „+“ oder Tippen auf den Titel klappt es wieder auf. Der Zustand bleibt gespeichert.
 
 Sobald ein Apple Pencil benutzt wird, zeichnet nur noch der Stift und ein Finger verschiebt den Plan. Einstellbar über das Regler-Symbol → „Finger auf dem Display“.
 

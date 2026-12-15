@@ -102,7 +102,15 @@ button,select,input{font:inherit;color:var(--ink)}
   background:var(--chrome);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.12);
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:14px;display:flex;flex-direction:column;gap:12px;-webkit-user-select:auto;user-select:auto}
 .panel h2{margin:0;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.panel h2 small{font-weight:400;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.panel h2{align-items:center}
+.panel h2 small{margin-left:auto;font-weight:400;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.pmin{width:34px;min-height:34px;height:34px;flex:none;margin:-6px -6px -6px 0}
+.pmin svg{width:18px;height:18px}
+.pmin .pplus{display:none}
+.panel.min{gap:0;padding:8px 14px;overflow:hidden}
+.panel.min>:not(h2){display:none}
+.panel.min h2{cursor:pointer}
+.panel.min .pmin .pplus{display:inline}
 .row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .row label{color:var(--muted);font-size:13px}
 .row input,.row select{font-size:16px;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--sheet);padding:0 10px;width:120px}
@@ -176,9 +184,8 @@ button,select,input{font:inherit;color:var(--ink)}
   .tool{width:60px;min-height:54px}
   .rail-sep{width:1px;height:auto;margin:8px 2px}
   .zoom{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
-  .zoom .zoomval,.zoom #zoomIn,.zoom #zoomOut,.zoom .psep{display:none}
   .library{left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));width:auto;top:30%;bottom:0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
-  .panel{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-height:45%}
+  .panel{left:max(12px,env(safe-area-inset-left,0px));right:calc(max(12px,env(safe-area-inset-right,0px)) + 60px);width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-height:45%}
 }
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -222,10 +229,6 @@ button,select,input{font:inherit;color:var(--ink)}
   </section>
 
   <div class="zoom pill" aria-label="Zoom">
-    <button class="btn icon" id="zoomOut" aria-label="Verkleinern"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
-    <span class="zoomval" id="zoomVal">100 %</span>
-    <button class="btn icon" id="zoomIn" aria-label="Vergrößern"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
-    <span class="psep"></span>
     <button class="btn icon" id="fit" title="Ganzen Plan zeigen" aria-label="Einpassen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
   <div class="settings" id="exportMenu" hidden>
@@ -752,7 +755,7 @@ function draw(){
     c.strokeText(dragHint.t,dragHint.x+12*px,dragHint.y-10*px); c.fillText(dragHint.t,dragHint.x+12*px,dragHint.y-10*px); }
   // Maßstab
   c.setTransform(DPR,0,0,DPR,0,0); const steps=[50,100,200,500,1000]; let st=steps.find(v=>v*s>=70)||1000; const L=st*s;
-  const bx=VW-L-28, by=VH-(VW<720?150:84); const zv=document.getElementById('zoomVal'); if(zv)zv.textContent=Math.round(s*100)+' %';
+  const bx=VW-L-28, by=VH-(VW<720?150:84);
   c.strokeStyle=pal.ink; c.lineWidth=1.5; c.beginPath(); c.moveTo(bx,by-5);c.lineTo(bx,by);c.lineTo(bx+L,by);c.lineTo(bx+L,by-5);c.stroke();
   c.font=`500 11px ${fontNum}`; c.fillStyle=pal.muted; c.textAlign='center'; c.textBaseline='bottom'; c.fillText(st>=100?(st/100)+' m':st+' cm',bx+L/2,by-4);
 }
@@ -1246,6 +1249,13 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 const r1=v=>Math.round(v*10)/10;
 const fmtNum=v=>String(r1(v)).replace('.',',');
 let anchorPref='a';
+function applyPanelMin(){ const m=!!settings.panelMin; panel.classList.toggle('min',m); const b=panel.querySelector('.pmin');
+  if(b){ b.setAttribute('aria-expanded',!m); b.setAttribute('aria-label',m?'Fenster aufklappen':'Fenster minimieren'); b.title=m?'Aufklappen':'Minimieren'; } }
+function addPanelMin(){ const h2=panel.querySelector('h2'); if(!h2)return; const b=document.createElement('button'); b.type='button'; b.className='btn icon pmin';
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path class="pplus" d="M12 5v14"/></svg>';
+  b.onclick=e=>{ e.stopPropagation(); settings.panelMin=!settings.panelMin; save(); applyPanelMin(); };
+  h2.onclick=()=>{ if(settings.panelMin){ settings.panelMin=false; save(); applyPanelMin(); } };
+  h2.appendChild(b); applyPanelMin(); }
 function buildPanel(onlyValues){
   if(!selection){panel.hidden=true;return;}
   if(onlyValues&&selection.type==='item'){const it=itemById(selection.id); const el=$('#p_rot'); if(it&&el)el.value=fmtNum(it.rot); return;}
@@ -1301,7 +1311,7 @@ function buildPanel(onlyValues){
     <div class="note">${op?'Zum Verschieben ziehen – rastet in der nächsten Wand ein.':'Zum Verschieben ziehen, am blauen Kreis drehen (in 1°-Schritten, beim CT 0,5°; rastet bei 15°-Vielfachen ein).'}</div>
     <div class="actions"><button class="btn" id="p_dup">Duplizieren</button><button class="btn del" id="p_del">Löschen</button></div>`;
   }
-  panel.innerHTML=h; wirePanel();
+  panel.innerHTML=h; addPanelMin(); wirePanel();
 }
 function swatches(cur){ return `<div class="swatches" role="radiogroup" aria-label="Farbe">${FILLS.map(([c,n])=>`<button class="sw${(cur||null)===c?' on':''}" role="radio" aria-checked="${(cur||null)===c}" data-c="${c||''}" title="${n}" aria-label="${n}" style="${c?`background:${c}`:''}"></button>`).join('')}</div>`; }
 function wireSwatches(obj){ panel.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{ checkpoint(); obj.color=b.dataset.c||null; commitUI(); }); }
@@ -1378,7 +1388,7 @@ function buildLib(){ document.querySelectorAll('.tab').forEach(t=>t.setAttribute
 function openLib(on){ lib.hidden=!on; libBtn.setAttribute('aria-expanded',on); if(on){ $('#settings').hidden=true; $('#exportMenu').hidden=true; buildLib(); } }
 libBtn.onclick=()=>openLib(lib.hidden); $('#libClose').onclick=()=>openLib(false);
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{libTab=t.dataset.tab; buildLib(); libBody.scrollTop=0;});
-$('#zoomIn').onclick=()=>{zoomAt(VW/2,VH/2,1.25);draw();}; $('#zoomOut').onclick=()=>{zoomAt(VW/2,VH/2,0.8);draw();};
+
 $('#hintClose').onclick=()=>{ $('#hint').hidden=true; try{localStorage.setItem('grundriss.hint','0');}catch(e){} };
 try{ if(localStorage.getItem('grundriss.hint')==='0')$('#hint').hidden=true; }catch(e){}
 const wallT=$('#wallT'); wallT.onchange=()=>{const x=num(wallT.value); if(x&&x>0&&x<=100)settings.wallT=x; wallT.value=fmtNum(settings.wallT); save();};
