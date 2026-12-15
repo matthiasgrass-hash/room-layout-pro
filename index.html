@@ -200,6 +200,7 @@ button,select,input{font:inherit;color:var(--ink)}
 .phitem .btn{min-width:36px;min-height:36px;width:36px;padding:0;color:var(--danger)}
 .phempty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px 12px;font-size:14px}
 #phZoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+#appUpdate{border-color:var(--line);background:var(--sheet)}
 #notesBtn{position:relative}.ndot{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .pdfcard .actions .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .overlay img{max-width:100%;max-height:70vh;border:1px solid var(--line);border-radius:8px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;background:#fff}
@@ -299,6 +300,8 @@ button,select,input{font:inherit;color:var(--ink)}
     <div class="row"><label for="themeSel">Darstellung</label><select id="themeSel"><option value="system">Wie System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
     <div class="row"><label for="fingerMode">Finger auf dem Display</label><select id="fingerMode"><option value="auto">Automatisch</option><option value="draw">Zeichnet</option><option value="pan">Verschiebt nur</option></select></div>
     <div class="note">Automatisch: Der Finger zeichnet, bis ein Apple Pencil benutzt wird. Danach zeichnet nur der Stift und der Finger verschiebt. Mit zwei Fingern verschieben und zoomen geht immer.</div>
+    <div class="row"><label>App-Stand</label><span class="note" id="appVer"></span></div>
+    <button class="btn" id="appUpdate">Auf Update prüfen und neu laden</button>
   </div>
 
   <aside class="panel" id="panel" hidden aria-live="polite"></aside>
@@ -1300,6 +1303,13 @@ function num(v){ const x=parseFloat(String(v).replace(',','.')); return isFinite
 // Hinweis zur Installation auf iPad/iPhone (einmalig, nur in Safari außerhalb der Home-Bildschirm-App)
 setTimeout(()=>{ try{ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(ios&&!navigator.standalone&&!localStorage.getItem('grundriss.installHint')){ localStorage.setItem('grundriss.installHint','1'); toast('Tipp: Teilen ⬆︎ → „Zum Home-Bildschirm“ installiert die App – dann auch offline nutzbar'); } }catch(e){} },3000);
+// Update: Seite ohne Zwischenspeicher neu laden (Pläne, Notizen und Fotos bleiben erhalten)
+(()=>{ const d=new Date(document.lastModified); $('#appVer').textContent=isNaN(d)?'–':d.toLocaleDateString('de-DE')+', '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); })();
+$('#appUpdate').onclick=async()=>{ if(!navigator.onLine){ toast('Keine Internetverbindung – Update später erneut versuchen'); return; }
+  toast('Suche nach Update …'); save();
+  try{ const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(r)await r.update(); }catch(_){}
+  try{ for(const k of await caches.keys())await caches.delete(k); }catch(_){}
+  location.reload(); };
 let toastT; function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),Math.max(2600,t.length*55)); }
 
 /* ---------- Eigenschaften-Panel ---------- */
