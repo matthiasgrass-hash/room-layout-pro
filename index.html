@@ -7,6 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Grundriss">
 <meta name="theme-color" content="#f3f4f1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/favicon.png">
 <style>*,*::before,*::after{box-sizing:border-box}body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 <title>Grundriss-Skizze</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1294,7 +1297,10 @@ function rotateRoom(r,deg90){ const P=roomPoly(r), c=centroid(P); const k=deg90>
 function mirrorRoom(r){ const c=centroid(roomPoly(r)); r.nodes.forEach(id=>{const n=node(id); n.x=Math.round(2*c.x-n.x);}); }
 function num(v){ const x=parseFloat(String(v).replace(',','.')); return isFinite(x)?x:null; }
 
-let toastT; function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),2600); }
+// Hinweis zur Installation auf iPad/iPhone (einmalig, nur in Safari außerhalb der Home-Bildschirm-App)
+setTimeout(()=>{ try{ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios&&!navigator.standalone&&!localStorage.getItem('grundriss.installHint')){ localStorage.setItem('grundriss.installHint','1'); toast('Tipp: Teilen ⬆︎ → „Zum Home-Bildschirm“ installiert die App – dann auch offline nutzbar'); } }catch(e){} },3000);
+let toastT; function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),Math.max(2600,t.length*55)); }
 
 /* ---------- Eigenschaften-Panel ---------- */
 const panel=$('#panel');
@@ -2163,5 +2169,11 @@ requestAnimationFrame(()=>{resize(); fit(); if(state.example)toast('Beispielplan
 })();
 </script>
 
+<script>
+// Offline-fähig als Home-Bildschirm-App (nur auf https bzw. localhost)
+if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost') && !/claude|artifact/.test(location.hostname)){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('Offline-Modus nicht verfügbar',e)));
+}
+</script>
 </body>
 </html>

@@ -56,6 +56,15 @@ Das Seitenfenster (Wand, Raum, Objekt) lässt sich über den Pfeil nach oben in 
 
 Sobald ein Apple Pencil benutzt wird, zeichnet nur noch der Stift und ein Finger verschiebt den Plan. Einstellbar über das Regler-Symbol → „Finger auf dem Display“.
 
+## Als App auf iPad/iPhone installieren
+
+1. Die App-Adresse in **Safari** öffnen (z. B. `https://<benutzername>.github.io/room-layout-pro/`).
+2. **Teilen** ⬆︎ → **„Zum Home-Bildschirm“** → **Hinzufügen**.
+
+Danach startet „Grundriss“ mit eigenem Symbol im Vollbild ohne Browserleiste. Nach dem ersten Start funktioniert die App auch **ohne Internet** (Zeichnen, Speichern, PDF-Export, PDF-Import); Updates werden beim nächsten Start mit Internet automatisch geladen. Pläne, Notizen und Fotos liegen lokal auf dem Gerät – für eine Sicherung „Datei → Speichern“ nutzen.
+
+Technik: `manifest.webmanifest` (Name, Symbole, Vollbild), `sw.js` (Offline-Speicher), Symbole in `icons/`.
+
 ## Online stellen (GitHub Pages)
 
 Settings → Pages → *Deploy from a branch* → Branch `main`, Ordner `/ (root)` → Save.
