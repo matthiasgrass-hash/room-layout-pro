@@ -1476,17 +1476,17 @@ function renderImage(maxPx,pxPerCm,ui=1,padCm=60){ const b=bounds(); const pad=p
   c.setTransform(scale,0,0,scale,(pad-b.x0)*scale,(pad-b.y0)*scale); const keep=view.s; view.s=scale/ui; renderPlan(c,PRINT,scale/ui,{export:true}); view.s=keep;
   return {canvas:oc,W,H,bw,bh}; }
 const PICK_TYPES={json:['Grundriss-Plan','application/json'],pdf:['PDF','application/pdf'],dxf:['CAD-Zeichnung (DXF)','application/dxf'],png:['Bild (PNG)','image/png']};
-async function saveFile(blob,name,ask){
+async function saveFile(blob,name,ask,note){ const nt_=note?' – '+note:'';
   if(window.showSaveFilePicker&&window.isSecureContext&&window.top===window){ const ext=name.split('.').pop().toLowerCase(), t=PICK_TYPES[ext];
     try{ const h=await window.showSaveFilePicker({suggestedName:name,types:t?[{description:t[0],accept:{[t[1]]:['.'+ext]}}]:undefined});
-      const w=await h.createWritable(); await w.write(blob); await w.close(); toast((h.name||name)+' gespeichert'); return; }
+      const w=await h.createWritable(); await w.write(blob); await w.close(); toast((h.name||name)+' gespeichert'+nt_); return; }
     catch(e){ if(e&&e.name==='AbortError')return; } }
   if(ask){ const ext=name.slice(name.lastIndexOf('.')); let n=window.prompt('Dateiname:',name.slice(0,-ext.length)); if(n===null)return; n=n.trim().replace(/[\\/:*?"<>|]+/g,'-')||name.slice(0,-ext.length); if(!n.toLowerCase().endsWith(ext))n+=ext; name=n; }
   try{ const file=new File([blob],name,{type:blob.type});
-    if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPad|iPhone|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document){ await navigator.share({files:[file],title:name}); return; } }
+    if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPad|iPhone|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document){ await navigator.share({files:[file],title:name}); toast(name+' übergeben'+nt_); return; } }
   catch(e){ if(e&&e.name==='AbortError')return; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast(name+' wird gespeichert'); }
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast(name+' wird gespeichert'+nt_); }
 /* ---------- Vorlage: PDF-/Bild-Import mit Kalibrierung ---------- */
 let underlay=null, calib=null, ulMove=false;
 const UL_KEY='grundriss.underlay';
@@ -1738,7 +1738,9 @@ function savePlanFile(ask){
   const d=new Date(), pad=n=>String(n).padStart(2,'0');
   const name=`${planName()}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
   state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure},underlay:ulData(),notes:notesData(),photos:photos.length?photos:undefined};
-  saveFile(new Blob([JSON.stringify(data)],{type:'application/json'}),name,ask); }
+  const json=JSON.stringify(data), kb=Math.round(json.length/1024);
+  const parts=[photos.length?photos.length+' Foto'+(photos.length>1?'s':''):'',notesData()?'Notizen':''].filter(Boolean);
+  saveFile(new Blob([json],{type:'application/json'}),name,ask,(parts.length?'mit '+parts.join(' und ')+', ':'')+(kb>1024?(kb/1024).toFixed(1).replace('.',',')+' MB':kb+' KB')); }
 function migrateState(st){
   // bis Version 1 umfasste der Arbeitsplatz Tisch + Stuhl (Tischtiefe = 60 %); ab Version 2 gilt w×d = Tischplatte
   if(!st.wsv)(st.items||[]).forEach(it=>{ if(CAT[it.type]?.k!=='workstation')return; const od=it.d, nd=Math.round(od*.6*10)/10, off=-(od-nd)/2*(it.fy||1), a=(it.rot||0)*Math.PI/180;
@@ -1756,7 +1758,9 @@ function openPlanFile(file){
     if(o.settings&&o.settings.measure)settings.measure=o.settings.measure;
     migrateState(state); try{planarize();}catch(_){}
     setNotes(o.notes||null); setPhotos(Array.isArray(o.photos)?o.photos:[]); calib=null; ulMove=false; setBar(null); setUnderlay(o.underlay||null,()=>saveUnderlay()); if(!o.underlay)saveUnderlay();
-    selection=null; validateSel(); commitUI(); fit(); toast('„'+file.name+'“ geöffnet'); };
+    selection=null; validateSel(); commitUI(); fit();
+    const np_=Array.isArray(o.photos)?o.photos.length:0, extra=[photos.length?photos.length+' Foto'+(photos.length>1?'s':''):'',notesData()?'Notizen':''].filter(Boolean);
+    toast('„'+file.name+'“ geöffnet'+(extra.length?' – mit '+extra.join(' und '):'')+(np_>photos.length?` (${np_-photos.length} Foto(s) beschädigt)`:'')); };
   rd.onerror=()=>toast('Datei konnte nicht gelesen werden. Bitte erneut versuchen.');
   rd.readAsText(file); }
 function exportPng(){ const b0=bounds(), mx=Math.max(b0.x1-b0.x0,b0.y1-b0.y0)+120, sc0=Math.min(2,2400/mx), ui=Math.max(1.6,mx*sc0/1100);
