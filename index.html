@@ -103,7 +103,9 @@ button,select,input{font:inherit;color:var(--ink)}
 .panel h2{margin:0;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .panel h2{align-items:center}
 .panel h2 small{margin-left:auto;font-weight:400;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
-.pmin{width:34px;min-height:34px;height:34px;flex:none;margin:-6px -6px -6px 0}
+.pmin{width:34px;min-height:34px;height:34px;flex:none;margin:-6px -6px -6px auto;background:var(--accent-soft);color:var(--accent);border-color:var(--line)}
+.pmin:hover{background:var(--accent-soft);filter:brightness(.95)}
+.row label .ml{display:block;font-size:11px;line-height:1.2;opacity:.85}
 .pmin svg{width:18px;height:18px}
 .pmin svg{transition:transform .15s}
 .panel.min{gap:0;padding:8px 14px;overflow:hidden}
@@ -1263,10 +1265,10 @@ function buildPanel(onlyValues){
   const mlabel=settings.measure==='inner'?'Innenmaß':'Achsmaß';
   if(selection.type==='wall'){ const w=wallById(selection.id); if(!w){panel.hidden=true;return;}
     const ang=((Math.round(Math.atan2(-(node(w.b).y-node(w.a).y),node(w.b).x-node(w.a).x)/deg)%360)+360)%360;
-    h=`<h2>Wand <small>${mlabel}</small></h2>
-    <div class="row"><label for="p_len">Länge</label><div class="unit" data-u="cm"><input id="p_len" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(dispLen(w))}"${w.lockLen!=null?' disabled':''}></div></div>
+    h=`<h2>Wand</h2>
+    <div class="row"><label for="p_len">Länge<small class="ml">(${mlabel})</small></label><div class="unit" data-u="cm"><input id="p_len" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(dispLen(w))}"${w.lockLen!=null?' disabled':''}></div></div>
     <div class="actions"><button class="btn${w.lockLen!=null?' on':''}" id="p_lock" aria-pressed="${w.lockLen!=null}">${w.lockLen!=null?'🔒 Maß festgestellt – lösen':'🔓 Maß feststellen'}</button></div>
-    ${chainOf(w).walls.length>1?`<div class="row"><label for="p_side">Gesamte Seite</label><div class="unit" data-u="cm"><input id="p_side" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(chainDispLen(chainOf(w)))}"></div></div>`:''}
+    ${chainOf(w).walls.length>1?`<div class="row"><label for="p_side">Gesamte Seite<small class="ml">(${mlabel})</small></label><div class="unit" data-u="cm"><input id="p_side" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(chainDispLen(chainOf(w)))}"></div></div>`:''}
     <label class="toggle" for="p_stretch"><input type="checkbox" id="p_stretch"${settings.stretch!==false?' checked':''}> Gegenüberliegende Wand mitziehen</label>
     <div class="row"><label for="p_anchor">Fester Punkt</label><select id="p_anchor"><option value="a">Anfang (●)</option><option value="b">Ende (○)</option><option value="m">Mitte</option></select></div>
     <div class="row"><label for="p_t">Wandstärke</label><div class="unit" data-u="cm"><input id="p_t" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(w.t)}"></div></div>
@@ -1281,7 +1283,7 @@ function buildPanel(onlyValues){
     <div class="actions"><button class="btn del" id="p_del">Wand löschen</button></div>`;
   }
   else if(selection.type==='room'){ const r=roomById(selection.id); if(!r){panel.hidden=true;return;}
-    h=`<h2>Raum <small>${mlabel}</small></h2>
+    h=`<h2>Raum</h2>
     <div class="row"><label for="p_name">Name</label><input id="p_name" class="wide" type="text" value="${esc(r.name)}" placeholder="Raumname eingeben"></div>
     <div class="row"><label for="p_preset">Auswahl</label><select id="p_preset"><option value="">Frei eingeben…</option>${ROOM_NAMES.map(n=>`<option${n===r.name?' selected':''}>${n}</option>`).join('')}</select></div>
     ${(r.lx||r.ly)?`<div class="actions"><button class="btn" id="p_lblreset">Beschriftung zur Raummitte</button></div>`:`<div class="note">Raumname ziehen, um ihn im Raum zu verschieben.</div>`}
@@ -1289,8 +1291,8 @@ function buildPanel(onlyValues){
     <div><div class="note">Flächenfarbe</div>${swatches(r.color)}</div>
     <div class="row"><label for="p_pat">Bodenmuster</label><select id="p_pat">${PATTERNS.map(([k,n])=>`<option value="${k}"${(r.pattern||'')===k?' selected':''}>${n}</option>`).join('')}</select></div>`;
     if(isRect(r)){const d=rectDims(r); h+=`
-      <div class="row"><label for="p_rw">Breite</label><div class="unit" data-u="cm"><input id="p_rw" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(d.w)}"></div></div>
-      <div class="row"><label for="p_rh">Tiefe</label><div class="unit" data-u="cm"><input id="p_rh" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(d.h)}"></div></div>`;}
+      <div class="row"><label for="p_rw">Breite<small class="ml">(${mlabel})</small></label><div class="unit" data-u="cm"><input id="p_rw" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(d.w)}"></div></div>
+      <div class="row"><label for="p_rh">Tiefe<small class="ml">(${mlabel})</small></label><div class="unit" data-u="cm"><input id="p_rh" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(d.h)}"></div></div>`;}
     else{ h+=`<div class="note">Wandlängen</div><div class="walllist">${roomWalls(r).map((w,i)=>`<div class="row"><label for="p_w${i}">Wand ${i+1}</label><div class="unit" data-u="cm"><input id="p_w${i}" data-wall="${w.id}" type="text" inputmode="decimal" enterkeyhint="done" value="${fmtNum(dispLen(w))}"></div></div>`).join('')}</div>`; }
     h+=`<div class="actions"><button class="btn" id="p_rrl" aria-label="Raum 90 Grad links drehen">↺ 90°</button><button class="btn" id="p_rrr" aria-label="Raum 90 Grad rechts drehen">↻ 90°</button><button class="btn" id="p_mir">Spiegeln</button></div>
     ${(()=>{ const ws=roomWalls(r), all=ws.length&&ws.every(x=>x.lockLen!=null); return `<div class="actions"><button class="btn" id="p_rlock">${all?'🔒 Alle Maße lösen':'🔓 Alle Wandmaße feststellen'}</button></div>`; })()}
