@@ -48,6 +48,8 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 | Tippen | Wand, Raum oder Möbel auswählen |
 | Zwei Finger / Mausrad | Zoomen (das Symbol ⛶ oben neben „Datei“ zeigt den ganzen Plan) |
 
+**Notizen:** Das Notiz-Symbol oben neben „Datei“ öffnet ein Fenster für Projektnotizen – als Text (Tastatur oder auf dem iPad per Apple Pencil/Scribble) oder als handschriftliche Skizze (Stift in Schwarz/Blau/Rot, Radierer, Rückgängig). Notizen werden automatisch gesichert und mit „Speichern“ in der Projektdatei abgelegt; ein Punkt am Symbol zeigt, dass Notizen vorhanden sind.
+
 Das Seitenfenster (Wand, Raum, Objekt) lässt sich über den Pfeil nach oben in der Titelzeile auf diese Zeile einfahren; der Pfeil nach unten oder Tippen auf den Titel klappt es wieder auf. Der Zustand bleibt gespeichert.
 
 Sobald ein Apple Pencil benutzt wird, zeichnet nur noch der Stift und ein Finger verschiebt den Plan. Einstellbar über das Regler-Symbol → „Finger auf dem Display“.

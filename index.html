@@ -175,7 +175,19 @@ button,select,input{font:inherit;color:var(--ink)}
 .pdfview canvas{display:block;width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .pdfview.zoom canvas{width:220%;max-width:none}
 .pdfcard .actions{flex:none}
-.pdfcard .actions .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.notescard{width:min(820px,100%);height:min(720px,calc(100dvh - 48px));overflow:hidden}
+.notescard .actions{flex:none}
+.notescard .actions .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.seg{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px}
+.seg .btn{min-height:36px}.seg .btn[aria-selected=true]{background:var(--accent-soft);color:var(--accent)}
+.npane{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+#notesText{flex:1;min-height:0;resize:none;font:16px/1.5 var(--f-ui);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px;-webkit-user-select:text;user-select:text}
+.ntools{display:flex;gap:6px;flex-wrap:wrap}.ntools .btn[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.ntools i{display:block;width:18px;height:18px;border-radius:50%}
+.inkwrap{flex:1;min-height:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+#inkCanvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#notesBtn{position:relative}.ndot{position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.pdfcard .actions .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .overlay img{max-width:100%;max-height:70vh;border:1px solid var(--line);border-radius:8px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;background:#fff}
 @media (max-width:900px){.hint{display:none}}
 @media (max-width:720px){
@@ -190,6 +202,8 @@ button,select,input{font:inherit;color:var(--ink)}
   .library{left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));width:auto;top:30%;bottom:0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
   .panel{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom,0px));max-height:45%}
 }
+@media (max-width:720px){.overlay .actions .btn.primary{font-size:15px;width:auto;padding:0 14px}}
+@media (max-width:480px){#themeBtn{display:none}} /* Hell/Dunkel bleibt in den Einstellungen */
 @media (max-width:380px){.bar{gap:4px} .bar .btn.icon,.bar .btn.primary{width:35px;min-width:35px}}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -211,6 +225,7 @@ button,select,input{font:inherit;color:var(--ink)}
       <button class="btn icon" id="themeBtn" title="Hell / Dunkel" aria-label="Hell oder dunkel umschalten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg></button>
       <button class="btn icon" id="settingsBtn" title="Einstellungen" aria-label="Einstellungen" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
       <button class="btn icon" id="fit" title="Ganzen Plan zeigen" aria-label="Einpassen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="btn icon" id="notesBtn" title="Notizen" aria-label="Notizen zum Projekt" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span class="ndot" hidden></span></button>
       <button class="btn primary" id="export" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Datei</button>
     </div>
   </header>
@@ -283,6 +298,19 @@ button,select,input{font:inherit;color:var(--ink)}
       <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><button class="btn" id="pdfZoom" aria-pressed="false">Vergrößern</button></div>
       <div class="pdfview" id="pdfView"><div class="note" id="pdfWait">Vorschau wird erstellt …</div><canvas id="pdfCanvas" hidden></canvas></div>
       <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs">Speichern unter …</button><button class="btn primary" id="pdfSave">PDF speichern</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="notesOverlay" hidden role="dialog" aria-labelledby="notesTitle">
+    <div class="card notescard">
+      <div class="pdfhead"><div><strong id="notesTitle">Notizen</strong><div class="note" id="notesProj"></div></div>
+        <div class="seg" role="tablist"><button class="btn" role="tab" id="nTabText" aria-selected="true">Text</button><button class="btn" role="tab" id="nTabInk" aria-selected="false">Skizze</button></div></div>
+      <div class="npane" id="nPaneText"><textarea id="notesText" placeholder="Notizen zum Projekt …" aria-label="Notizen als Text"></textarea>
+        <div class="note">Auf dem iPad kann hier auch direkt mit dem Apple Pencil geschrieben werden (Handschrift wird zu Text).</div></div>
+      <div class="npane" id="nPaneInk" hidden>
+        <div class="ntools"><button class="btn" data-pen="#1d2733" aria-pressed="true" title="Schwarz"><i style="background:#1d2733"></i></button><button class="btn" data-pen="#2a56c6" aria-pressed="false" title="Blau"><i style="background:#2a56c6"></i></button><button class="btn" data-pen="#c8372d" aria-pressed="false" title="Rot"><i style="background:#c8372d"></i></button>
+          <button class="btn" id="inkErase" aria-pressed="false">Radierer</button><button class="btn" id="inkUndo">Rückgängig</button></div>
+        <div class="inkwrap"><canvas id="inkCanvas" aria-label="Handschriftliche Notizen"></canvas></div></div>
+      <div class="actions"><button class="btn" id="notesClear">Seite leeren</button><button class="btn primary" id="notesClose">Fertig</button></div>
     </div>
   </div>
   <div class="overlay" id="overlay" hidden>
@@ -1054,6 +1082,7 @@ window.addEventListener('keydown',e=>{
   const inField=/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
   if(e.code==='Space'&&!inField)spaceDown=true;
   if(inField)return;
+  if(!document.getElementById('notesOverlay').hidden)return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault(); e.shiftKey?redo():undo(); return;}
   if((e.key==='Delete'||e.key==='Backspace')&&selection){e.preventDefault(); deleteSel();}
   if(e.key==='Escape'){select(null);}
@@ -1680,7 +1709,7 @@ function toggleUlMove(on){ ulMove=on; updateUlUi(); if(on){ selection=null; buil
 function savePlanFile(ask){
   const d=new Date(), pad=n=>String(n).padStart(2,'0');
   const name=`${planName()}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
-  state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure},underlay:ulData()};
+  state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure},underlay:ulData(),notes:notesData()};
   saveFile(new Blob([JSON.stringify(data)],{type:'application/json'}),name,ask); }
 function migrateState(st){
   // bis Version 1 umfasste der Arbeitsplatz Tisch + Stuhl (Tischtiefe = 60 %); ab Version 2 gilt w×d = Tischplatte
@@ -1698,7 +1727,7 @@ function openPlanFile(file){
     state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]}; if(typeof st.project==='string')state.project=st.project; if(st.wsv)state.wsv=st.wsv;
     if(o.settings&&o.settings.measure)settings.measure=o.settings.measure;
     migrateState(state); try{planarize();}catch(_){}
-    calib=null; ulMove=false; setBar(null); setUnderlay(o.underlay||null,()=>saveUnderlay()); if(!o.underlay)saveUnderlay();
+    setNotes(o.notes||null); calib=null; ulMove=false; setBar(null); setUnderlay(o.underlay||null,()=>saveUnderlay()); if(!o.underlay)saveUnderlay();
     selection=null; validateSel(); commitUI(); fit(); toast('„'+file.name+'“ geöffnet'); };
   rd.onerror=()=>toast('Datei konnte nicht gelesen werden. Bitte erneut versuchen.');
   rd.readAsText(file); }
@@ -1909,6 +1938,49 @@ $('#exSave').onclick=()=>{closeEx(); savePlanFile(false);}; $('#exSaveAs').oncli
 $('#openFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)openPlanFile(f); };
 $('#exPng').onclick=()=>{closeEx(); exportPng();}; $('#exPdf').onclick=()=>{closeEx(); exportPdf();}; $('#exDxf').onclick=()=>{closeEx(); exportDxf();};
 $('#pdfClose').onclick=closePdfPreview;
+/* ---------- Notizen (Text + Handschrift), getrennt vom Plan-Verlauf gespeichert ---------- */
+const NOTES_KEY='grundriss.notes', INK_W=1000, INK_H=700;
+let notes={text:'',ink:[]}, inkPen='#1d2733', inkErase=false, inkCur=null;
+function notesData(){ return (notes.text||notes.ink.length)?{text:notes.text,ink:notes.ink}:null; }
+function saveNotes(){ try{ const d=notesData(); if(d)localStorage.setItem(NOTES_KEY,JSON.stringify(d)); else localStorage.removeItem(NOTES_KEY); }catch(e){} $('.ndot').hidden=!notesData(); }
+function setNotes(d){ notes={text:(d&&typeof d.text==='string')?d.text:'',ink:(d&&Array.isArray(d.ink))?d.ink.filter(s=>s&&Array.isArray(s.p)):[]}; saveNotes(); if(!$('#notesOverlay').hidden){ $('#notesText').value=notes.text; drawInk(); } }
+try{ const r=localStorage.getItem(NOTES_KEY); if(r)setNotes(JSON.parse(r)); else saveNotes(); }catch(e){}
+const inkCv=$('#inkCanvas'), inkCtx=inkCv.getContext('2d');
+function inkFit(){ const r=inkCv.parentElement.getBoundingClientRect(); if(!r.width)return; const dpr=window.devicePixelRatio||1;
+  inkCv.width=Math.round(r.width*dpr); inkCv.height=Math.round(r.height*dpr); drawInk(); }
+function inkScale(){ return Math.min(inkCv.width/INK_W,inkCv.height/INK_H); }
+function drawInk(){ const c=inkCtx, k=inkScale(); c.setTransform(1,0,0,1,0,0); c.fillStyle='#fff'; c.fillRect(0,0,inkCv.width,inkCv.height);
+  c.setTransform(k,0,0,k,0,0); c.lineCap='round'; c.lineJoin='round';
+  // Linien wie Notizpapier
+  c.strokeStyle='#e3e8ef'; c.lineWidth=(window.devicePixelRatio||1)/k; const XW=inkCv.width/k, YH=inkCv.height/k; for(let y=50;y<YH;y+=50){ c.beginPath(); c.moveTo(0,y); c.lineTo(XW,y); c.stroke(); }
+  notes.ink.concat(inkCur?[inkCur]:[]).forEach(s=>{ const p=s.p; if(p.length<2)return; c.strokeStyle=s.c; c.lineWidth=s.w; c.beginPath(); c.moveTo(p[0],p[1]);
+    if(p.length===2)c.lineTo(p[0]+.1,p[1]); for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]); c.stroke(); }); }
+function inkPt(e){ const r=inkCv.getBoundingClientRect(), k=inkScale()/(window.devicePixelRatio||1); return [Math.round((e.clientX-r.left)/k*10)/10,Math.round((e.clientY-r.top)/k*10)/10]; }
+function inkEraseAt(q){ const n=notes.ink.length; notes.ink=notes.ink.filter(s=>{ for(let i=0;i<s.p.length;i+=2)if(Math.hypot(s.p[i]-q[0],s.p[i+1]-q[1])<14)return false; return true; }); if(notes.ink.length!==n){ saveNotes(); drawInk(); } }
+let inkId=null;
+inkCv.addEventListener('pointerdown',e=>{ if(e.pointerType==='pen'&&!settings.penSeen&&settings.fingerMode==='auto'){ settings.penSeen=true; save(); }
+  if(e.pointerType==='touch'&&!fingerDraws())return; e.preventDefault(); inkCv.setPointerCapture(e.pointerId); inkId=e.pointerId; const q=inkPt(e);
+  if(inkErase){ inkEraseAt(q); return; } inkCur={c:inkPen,w:e.pointerType==='pen'?2.2+3*(e.pressure||.5):3,p:q}; drawInk(); });
+inkCv.addEventListener('pointermove',e=>{ if(e.pointerId!==inkId)return; e.preventDefault(); const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+  evs.forEach(ev=>{ const q=inkPt(ev); if(inkErase)inkEraseAt(q); else if(inkCur){ const p=inkCur.p; if(Math.hypot(p[p.length-2]-q[0],p[p.length-1]-q[1])>=1.2)p.push(q[0],q[1]); } }); if(inkCur)drawInk(); });
+const inkEnd=e=>{ if(e.pointerId!==inkId)return; inkId=null; if(inkCur){ notes.ink.push(inkCur); inkCur=null; saveNotes(); drawInk(); } };
+inkCv.addEventListener('pointerup',inkEnd); inkCv.addEventListener('pointercancel',inkEnd);
+document.querySelectorAll('[data-pen]').forEach(b=>b.onclick=()=>{ inkPen=b.dataset.pen; inkErase=false; document.querySelectorAll('[data-pen]').forEach(x=>x.setAttribute('aria-pressed',x===b)); $('#inkErase').setAttribute('aria-pressed','false'); });
+$('#inkErase').onclick=()=>{ inkErase=!inkErase; $('#inkErase').setAttribute('aria-pressed',inkErase); document.querySelectorAll('[data-pen]').forEach(x=>x.setAttribute('aria-pressed',!inkErase&&x.dataset.pen===inkPen)); };
+$('#inkUndo').onclick=()=>{ if(notes.ink.length){ notes.ink.pop(); saveNotes(); drawInk(); } };
+function notesTab(ink){ $('#nTabText').setAttribute('aria-selected',!ink); $('#nTabInk').setAttribute('aria-selected',ink); $('#nPaneText').hidden=ink; $('#nPaneInk').hidden=!ink;
+  settings.notesTab=ink?'ink':'text'; save(); if(ink)requestAnimationFrame(inkFit); }
+$('#nTabText').onclick=()=>notesTab(false); $('#nTabInk').onclick=()=>notesTab(true);
+const nt=$('#notesText'); nt.oninput=()=>{ notes.text=nt.value; saveNotes(); };
+function openNotes(){ closePopovers(); $('#notesOverlay').hidden=false; $('#notesBtn').setAttribute('aria-expanded','true'); nt.value=notes.text;
+  $('#notesProj').textContent=state.project?state.project:'Wird mit „Speichern“ in der Projektdatei abgelegt'; notesTab(settings.notesTab==='ink'); if(settings.notesTab!=='ink')setTimeout(()=>nt.focus(),50); }
+function closeNotes(){ $('#notesOverlay').hidden=true; $('#notesBtn').setAttribute('aria-expanded','false'); inkCur=null; inkId=null; }
+$('#notesBtn').onclick=()=>{ if($('#notesOverlay').hidden)openNotes(); else closeNotes(); };
+$('#notesClose').onclick=closeNotes;
+$('#notesOverlay').addEventListener('pointerdown',e=>{ if(e.target.id==='notesOverlay')closeNotes(); });
+$('#notesClear').onclick=()=>{ const ink=settings.notesTab==='ink'; if(ink?!notes.ink.length:!notes.text)return;
+  if(!confirm(ink?'Alle Striche der Skizze löschen?':'Den gesamten Notiztext löschen?'))return; if(ink)notes.ink=[]; else { notes.text=''; nt.value=''; } saveNotes(); drawInk(); };
+window.addEventListener('resize',()=>{ if(!$('#notesOverlay').hidden&&settings.notesTab==='ink')inkFit(); });
 $('#pdfSave').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name); };
 $('#pdfSaveAs').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name,true); };
 $('#pdfZoom').onclick=()=>{ const v=$('#pdfView'), on=!v.classList.contains('zoom'); v.classList.toggle('zoom',on); $('#pdfZoom').setAttribute('aria-pressed',on); $('#pdfZoom').textContent=on?'Ganze Seite':'Vergrößern'; };
@@ -1923,6 +1995,7 @@ function closePopovers(){ let any=false;
     const el=$(m); if(!el.hidden){ el.hidden=true; any=true; } $(b).setAttribute('aria-expanded','false'); });
   if(!$('#overlay').hidden){ $('#overlay').hidden=true; any=true; }
   if(!$('#pdfOverlay').hidden){ closePdfPreview(); any=true; }
+  if(!$('#notesOverlay').hidden){ closeNotes(); any=true; }
   if(!sizeMenu.hidden){ sizeMenu.hidden=true; any=true; }
   $('#hint').hidden=true; // Hinweis für diese Sitzung ausblenden
   return any; }
