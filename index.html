@@ -203,6 +203,15 @@ button,select,input{font:inherit;color:var(--ink)}
 .phitem .pr{display:flex;gap:4px;padding:6px;align-items:center}
 .phitem input{flex:1;min-width:0;min-height:36px;font-size:15px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:var(--ink);padding:0 8px}
 .phitem .btn{min-width:36px;min-height:36px;width:36px;padding:0;color:var(--danger)}
+.phtake{display:inline-flex;align-items:center;gap:8px;border-color:var(--accent);color:var(--accent)}.phtake svg{width:20px;height:20px}
+#camView{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column}#camView[hidden]{display:none}
+#camVid{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+#camFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.cambar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 20px calc(16px + env(safe-area-inset-bottom));background:#000}
+.cambar .btn{justify-self:start;background:transparent;border-color:#555;color:#fff}
+#camShot{width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #000;cursor:pointer}
+#camShot:active{transform:scale(.92)}
+#camCount{justify-self:end;color:#fff;font-size:14px}
 .phempty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px 12px;font-size:14px}
 #phZoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
 #appUpdate{border-color:var(--line);background:var(--sheet)}
@@ -339,12 +348,14 @@ button,select,input{font:inherit;color:var(--ink)}
   <div class="overlay" id="photosOverlay" hidden role="dialog" aria-labelledby="photosTitle">
     <div class="card notescard">
       <div class="pdfhead"><div><strong id="photosTitle">Fotos</strong><div class="note" id="photosInfo"></div></div></div>
-      <div class="ntools"><button class="btn" id="phTake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/></svg> Foto aufnehmen</button><button class="btn" id="phPick">Aus Mediathek / Datei …</button></div>
+      <div class="ntools"><button class="btn" id="phPick">Aus Mediathek / Datei …</button><button class="btn" id="phClearAll">Alle löschen</button></div>
       <input type="file" id="phCam" accept="image/*" capture="environment" hidden><input type="file" id="phLib" accept="image/*" multiple hidden>
       <div class="phgrid" id="phGrid"></div>
-      <div class="actions"><button class="btn" id="phClearAll">Alle Fotos löschen</button><button class="btn primary" id="photosClose">Fertig</button></div>
+      <div class="actions"><button class="btn phtake" id="phTake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/></svg> Foto aufnehmen</button><button class="btn primary" id="photosClose">Fertig</button></div>
     </div>
   </div>
+  <div id="camView" hidden role="dialog" aria-label="Kamera"><video id="camVid" playsinline autoplay muted></video><div id="camFlash"></div>
+    <div class="cambar"><button class="btn" id="camDone">Fertig</button><button id="camShot" aria-label="Foto aufnehmen"></button><span id="camCount"></span></div></div>
   <div class="overlay" id="phZoom" hidden role="dialog" aria-label="Foto groß"><img id="phZoomImg" alt=""></div>
   <div class="overlay" id="overlay" hidden>
     <div class="card">
@@ -2136,7 +2147,20 @@ $('#photosBtn').onclick=()=>{ if($('#photosOverlay').hidden)openPhotos(); else c
 $('#photosClose').onclick=closePhotos;
 $('#photosOverlay').addEventListener('pointerdown',e=>{ if(e.target.id==='photosOverlay')closePhotos(); });
 $('#phZoom').addEventListener('click',()=>{ $('#phZoom').hidden=true; });
-$('#phTake').onclick=()=>$('#phCam').click(); $('#phPick').onclick=()=>$('#phLib').click();
+// Eingebaute Kamera: jedes Auslösen übernimmt das Foto sofort (ohne Bestätigungsschritt des Systems)
+let camStream=null, camN=0;
+async function openCam(){ if(!navigator.mediaDevices?.getUserMedia){ $('#phCam').click(); return; }
+  try{ camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false}); }
+  catch(e){ $('#phCam').click(); return; } // kein Kamerazugriff -> Systemkamera
+  const v=$('#camVid'); v.srcObject=camStream; camN=0; $('#camCount').textContent=''; $('#camView').hidden=false; try{ await v.play(); }catch(_){} }
+function closeCam(){ $('#camView').hidden=true; if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } $('#camVid').srcObject=null;
+  if(camN)toast(`${camN} Foto${camN>1?'s':''} hinzugefügt (verkleinert)`); }
+function camSnap(){ const v=$('#camVid'), vw=v.videoWidth, vh=v.videoHeight; if(!vw)return; const k=Math.min(1,PH_MAX/Math.max(vw,vh)), w=Math.round(vw*k), h=Math.round(vh*k);
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.getContext('2d').drawImage(v,0,0,w,h);
+  photos.push({id:nid('f'),data:cv.toDataURL('image/jpeg',PH_Q),w,h,caption:'',t:Date.now()}); savePhotos(); renderPhotos();
+  camN++; $('#camCount').textContent=`${camN} übernommen`; const f=$('#camFlash'); f.style.transition='none'; f.style.opacity=.8; requestAnimationFrame(()=>{ f.style.transition=''; f.style.opacity=0; }); }
+$('#camShot').onclick=camSnap; $('#camDone').onclick=closeCam;
+$('#phTake').onclick=openCam; $('#phPick').onclick=()=>$('#phLib').click();
 ['#phCam','#phLib'].forEach(q=>$(q).onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; if(fs.length)addPhotoFiles(fs); });
 $('#phClearAll').onclick=()=>{ if(!photos.length||!confirm(`Alle ${photos.length} Fotos löschen?`))return; photos=[]; savePhotos(); renderPhotos(); };
 $('#pdfSave').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name); };
@@ -2148,7 +2172,7 @@ $('#closeOverlay').onclick=()=>{$('#overlay').hidden=true;};
 $('#overlay').addEventListener('pointerdown',e=>{if(e.target.id==='overlay')$('#overlay').hidden=true;});
 
 /* ---------- Tippen auf die Zeichenfläche schließt alle offenen Fenster ---------- */
-function closePopovers(){ let any=false;
+function closePopovers(){ let any=false; if(!$('#camView').hidden){ closeCam(); return true; }
   [['#settings','#settingsBtn'],['#exportMenu','#export'],['#clearMenu','#clearBtn'],['#library','#libBtn']].forEach(([m,b])=>{
     const el=$(m); if(!el.hidden){ el.hidden=true; any=true; } $(b).setAttribute('aria-expanded','false'); });
   if(!$('#overlay').hidden){ $('#overlay').hidden=true; any=true; }
