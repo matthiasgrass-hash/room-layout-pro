@@ -79,6 +79,11 @@ button,select,input{font:inherit;color:var(--ink)}
 .tab[aria-selected="true"]{background:var(--sheet);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .lib-body{overflow:auto;padding:0 14px 16px;-webkit-overflow-scrolling:touch}
 .lib-body h3{margin:14px 4px 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.subtabs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.subtab{min-height:34px;padding:0 14px;border:1px solid var(--line);border-radius:17px;background:var(--sheet);font:inherit;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer}
+.subtab[aria-pressed="true"]{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.subtab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.libempty{margin:18px 4px;color:var(--muted);font-size:13px;line-height:1.5}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 8px;border:1px solid var(--line);border-radius:14px;background:var(--sheet);cursor:pointer;text-align:center;min-width:0}
 .tile:hover{border-color:var(--accent)}
@@ -1445,7 +1450,9 @@ function setTool(t){ settings.tool=t; $('#toolDraw').setAttribute('aria-pressed'
 $('#toolDraw').onclick=()=>setTool('draw'); $('#toolEdit').onclick=()=>setTool('edit');
 const sb=$('#settingsBtn'), sp_=$('#settings'); sb.onclick=()=>{$('#exportMenu').hidden=true; $('#clearMenu').hidden=true; sp_.hidden=!sp_.hidden; sb.setAttribute('aria-expanded',!sp_.hidden); if(!sp_.hidden)panel.hidden=true; else buildPanel();};
 /* ---------- Bibliothek ---------- */
-const lib=$('#library'), libBtn=$('#libBtn'), libBody=$('#libBody'); let libTab='rooms';
+const lib=$('#library'), libBtn=$('#libBtn'), libBody=$('#libBody'); let libTab='rooms', libSub='CT';
+// Unterkategorien der Medizintechnik (Typ -> Kategorie)
+const MEDSUBS=['CT','Mammo','MRT','Nuclear'], MEDSUB={ct_rev_act:'CT',ct_rev_ascend:'CT',mam_pristina:'Mammo',mam_pult:'Mammo'};
 function thumb(cnv,draw){ const d=2, w=84, h=64; cnv.width=w*d; cnv.height=h*d; const c=cnv.getContext('2d'); c.__export=true; c.__thumb=true; draw(c,w,h,d); }
 function thumbItem(cnv,type){ const C=CAT[type]; const it={type,name:C.n,x:0,y:0,w:C.w,d:C.d||0,rot:0,fx:1,fy:1,wt:20};
   thumb(cnv,(c,w,h,d)=>{ const b=itemBox(it), bw=b.x1-b.x0, bh=b.y1-b.y0; const sc=Math.min((w-10)/bw,(h-10)/bh);
@@ -1459,9 +1466,12 @@ function buildLib(){ document.querySelectorAll('.tab').forEach(t=>t.setAttribute
   let groups=[];
   const catG=g=>CATALOG.filter(x=>x[0]===g).map(([g,list])=>[g==='Bauteile'?'Säulen & Bauteile':g,list.map(([t,n,w,d])=>({k:t,n,dim:d?`${String(w).replace(".",",")}×${String(d).replace(".",",")}`:`${String(w).replace('.',',')} cm`}))]);
   if(libTab==='rooms')groups=[['Grundformen',SHAPES.slice(0,6).map(([k,n])=>({k,n,shape:true}))],['Schräge Formen',SHAPES.slice(6).map(([k,n])=>({k,n,shape:true}))],...catG('Bauteile')];
-  else if(libTab==='medical')groups=catG('Medizintechnik');
+  else if(libTab==='medical')groups=catG('Medizintechnik').map(([g,l])=>[libSub,l.filter(o=>MEDSUB[o.k]===libSub)]);
   else groups=CATALOG.filter(([g])=>g!=='Bauteile'&&g!=='Medizintechnik'&&(libTab==='openings')===(g==='Türen'||g==='Fenster')).map(([g,list])=>[g,list.map(([t,n,w,d])=>({k:t,n,dim:d?`${String(w).replace(".",",")}×${String(d).replace(".",",")}`:`${String(w).replace(".",",")} cm`}))]);
-  libBody.innerHTML=groups.map(([g,list])=>`<h3>${g}</h3><div class="grid">${list.map(o=>`<button class="tile" data-k="${o.k}" data-shape="${o.shape?1:''}"><canvas></canvas><b>${o.n.replace(/ [\d,]+ cm$| \d+×\d+$/,'')}</b>${o.dim?`<small>${o.dim}</small>`:''}</button>`).join('')}</div>`).join('');
+  const sub=libTab==='medical'?`<div class="subtabs" role="group" aria-label="Unterkategorie">${MEDSUBS.map(c=>`<button class="subtab" data-sub="${c}" aria-pressed="${c===libSub}">${c}</button>`).join('')}</div>`:'';
+  const empty=libTab==='medical'&&!groups.some(([g,l])=>l.length)?`<p class="libempty">Für ${libSub} sind noch keine Geräte hinterlegt.</p>`:'';
+  libBody.innerHTML=sub+empty+groups.filter(([g,l])=>l.length).map(([g,list])=>`${libTab==='medical'?'':`<h3>${g}</h3>`}<div class="grid">${list.map(o=>`<button class="tile" data-k="${o.k}" data-shape="${o.shape?1:''}"><canvas></canvas><b>${o.n.replace(/ [\d,]+ cm$| \d+×\d+$/,'')}</b>${o.dim?`<small>${o.dim}</small>`:''}</button>`).join('')}</div>`).join('');
+  libBody.querySelectorAll('.subtab').forEach(b=>b.onclick=()=>{ libSub=b.dataset.sub; buildLib(); });
   libBody.querySelectorAll('.tile').forEach(t=>{ const cnv=t.querySelector('canvas'); t.dataset.shape?thumbShape(cnv,t.dataset.k):thumbItem(cnv,t.dataset.k);
     t.onclick=()=>{ openLib(false); t.dataset.shape?addShape(t.dataset.k):addFurniture(t.dataset.k); }; }); }
 function openLib(on){ lib.hidden=!on; libBtn.setAttribute('aria-expanded',on); if(on){ $('#settings').hidden=true; $('#exportMenu').hidden=true; buildLib(); } }
