@@ -213,6 +213,11 @@ button,select,input{font:inherit;color:var(--ink)}
 #camShot{width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #000;cursor:pointer}
 #camShot:active{transform:scale(.92)}
 #camCount{justify-self:end;color:#fff;font-size:14px}
+.xclose{flex:none;width:40px;height:40px;margin:-6px -6px 0 0;border:0;border-radius:50%;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}.xclose:hover{background:var(--accent-soft);color:var(--ink)}.xclose:focus-visible{outline:2px solid var(--accent)}
+.camx{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;margin:0;width:44px;height:44px;background:rgba(0,0,0,.45);color:#fff}.camx:hover{background:rgba(0,0,0,.65);color:#fff}
+.camstrip{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 0;background:#000;min-height:0}.camstrip:empty{display:none}
+.camth{position:relative;flex:none;width:64px;height:64px;border-radius:8px;overflow:hidden;border:2px solid rgba(255,255,255,.6)}.camth img{width:100%;height:100%;object-fit:cover;display:block}
+.camth button{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}.camth button svg{width:14px;height:14px}
 .phempty{grid-column:1/-1;color:var(--muted);text-align:center;padding:40px 12px;font-size:14px}
 #phZoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
 #appUpdate{border-color:var(--line);background:var(--sheet)}
@@ -348,14 +353,15 @@ button,select,input{font:inherit;color:var(--ink)}
   </div>
   <div class="overlay" id="photosOverlay" hidden role="dialog" aria-labelledby="photosTitle">
     <div class="card notescard">
-      <div class="pdfhead"><div><strong id="photosTitle">Fotos</strong><div class="note" id="photosInfo"></div></div></div>
+      <div class="pdfhead"><div><strong id="photosTitle">Fotos</strong><div class="note" id="photosInfo"></div></div><button class="xclose" id="photosX" title="Schließen" aria-label="Fotos schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="ntools"><button class="btn" id="phClearAll">Alle löschen</button></div>
       <input type="file" id="phCam" accept="image/*" capture="environment" hidden><input type="file" id="phLib" accept="image/*" multiple hidden>
       <div class="phgrid" id="phGrid"></div>
       <div class="actions phbar"><button class="btn" id="phPick">Mediathek</button><button class="phtake" id="phTake" title="Foto aufnehmen" aria-label="Foto aufnehmen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button class="btn primary" id="photosClose">Fertig</button></div>
     </div>
   </div>
-  <div id="camView" hidden role="dialog" aria-label="Kamera"><video id="camVid" playsinline autoplay muted></video><div id="camFlash"></div>
+  <div id="camView" hidden role="dialog" aria-label="Kamera"><video id="camVid" playsinline autoplay muted></video><div id="camFlash"></div><button class="xclose camx" id="camX" title="Kamera schließen" aria-label="Kamera schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="camstrip" id="camStrip"></div>
     <div class="cambar"><button class="btn" id="camDone">Fertig</button><button id="camShot" aria-label="Foto aufnehmen"></button><span id="camCount"></span></div></div>
   <div class="overlay" id="phZoom" hidden role="dialog" aria-label="Foto groß"><img id="phZoomImg" alt=""></div>
   <div class="overlay" id="overlay" hidden>
@@ -2149,18 +2155,22 @@ $('#photosClose').onclick=closePhotos;
 $('#photosOverlay').addEventListener('pointerdown',e=>{ if(e.target.id==='photosOverlay')closePhotos(); });
 $('#phZoom').addEventListener('click',()=>{ $('#phZoom').hidden=true; });
 // Eingebaute Kamera: jedes Auslösen übernimmt das Foto sofort (ohne Bestätigungsschritt des Systems)
-let camStream=null, camN=0;
+let camStream=null, camN=0, camIds=[];
 async function openCam(){ if(!navigator.mediaDevices?.getUserMedia){ $('#phCam').click(); return; }
   try{ camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false}); }
   catch(e){ $('#phCam').click(); return; } // kein Kamerazugriff -> Systemkamera
-  const v=$('#camVid'); v.srcObject=camStream; camN=0; $('#camCount').textContent=''; $('#camView').hidden=false; try{ await v.play(); }catch(_){} }
+  const v=$('#camVid'); v.srcObject=camStream; camN=0; camIds=[]; renderCamStrip(); $('#camCount').textContent=''; $('#camView').hidden=false; try{ await v.play(); }catch(_){} }
 function closeCam(){ $('#camView').hidden=true; if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } $('#camVid').srcObject=null;
   if(camN)toast(`${camN} Foto${camN>1?'s':''} hinzugefügt (verkleinert)`); }
 function camSnap(){ const v=$('#camVid'), vw=v.videoWidth, vh=v.videoHeight; if(!vw)return; const k=Math.min(1,PH_MAX/Math.max(vw,vh)), w=Math.round(vw*k), h=Math.round(vh*k);
   const cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.getContext('2d').drawImage(v,0,0,w,h);
   photos.push({id:nid('f'),data:cv.toDataURL('image/jpeg',PH_Q),w,h,caption:'',t:Date.now()}); savePhotos(); renderPhotos();
-  camN++; $('#camCount').textContent=`${camN} übernommen`; const f=$('#camFlash'); f.style.transition='none'; f.style.opacity=.8; requestAnimationFrame(()=>{ f.style.transition=''; f.style.opacity=0; }); }
-$('#camShot').onclick=camSnap; $('#camDone').onclick=closeCam;
+  camIds.push(photos[photos.length-1].id); renderCamStrip(); camN=camIds.length; $('#camCount').textContent=`${camN} übernommen`; const f=$('#camFlash'); f.style.transition='none'; f.style.opacity=.8; requestAnimationFrame(()=>{ f.style.transition=''; f.style.opacity=0; }); }
+function renderCamStrip(){ const st=$('#camStrip'); camIds=camIds.filter(id=>photos.some(p=>p.id===id));
+  st.innerHTML=camIds.map(id=>`<div class="camth" data-id="${id}"><img src="${photos.find(p=>p.id===id).data}" alt=""><button aria-label="Foto löschen" title="Foto löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('');
+  st.querySelectorAll('.camth').forEach(el=>el.querySelector('button').onclick=()=>{ photos=photos.filter(p=>p.id!==el.dataset.id); savePhotos(); renderPhotos(); renderCamStrip(); camN=camIds.length; $('#camCount').textContent=camN?`${camN} übernommen`:''; });
+  st.scrollLeft=st.scrollWidth; }
+$('#camShot').onclick=camSnap; $('#camDone').onclick=closeCam; $('#camX').onclick=closeCam; $('#photosX').onclick=()=>closePhotos();
 $('#phTake').onclick=openCam; $('#phPick').onclick=()=>$('#phLib').click();
 ['#phCam','#phLib'].forEach(q=>$(q).onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; if(fs.length)addPhotoFiles(fs); });
 $('#phClearAll').onclick=()=>{ if(!photos.length||!confirm(`Alle ${photos.length} Fotos löschen?`))return; photos=[]; savePhotos(); renderPhotos(); };
