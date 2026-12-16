@@ -1,7 +1,7 @@
 /* Offline-Betrieb: App-Dateien werden beim ersten Start zwischengespeichert.
    Seite selbst: erst Netz (damit Updates sofort ankommen), ohne Netz aus dem Speicher.
    Übrige Dateien: sofort aus dem Speicher, im Hintergrund aktualisieren. */
-const CACHE = 'grundriss-v5';
+const CACHE = 'grundriss-v6';
 const SHELL = ['./', 'index.html', 'jspdf.umd.min.js', 'ge-logo.png', 'manifest.webmanifest',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png',
   'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js'];
