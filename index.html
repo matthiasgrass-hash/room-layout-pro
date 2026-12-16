@@ -728,6 +728,11 @@ function renderPlan(c,P,s,opts={}){
     c.beginPath(); c.arc(n.x,n.y,t/2,0,Math.PI*2); c.fillStyle=(!opts.export&&selection?.type==='wall'&&ws.some(x=>x.id===selection.id))?P.ink:P.ink; c.fill(); });
   // Öffnungen über den Wänden
   state.items.filter(i=>OPENING[CAT[i.type]?.k]).forEach(i=>drawItem(c,i,P,px,!opts.export&&selection?.type==='item'&&selection.id===i.id));
+  // Objekte, die in einer Türöffnung stehen, dort sichtbar lassen (Öffnung ist durchgängig, kein Balken)
+  const PASS={door:1,door2:1,gap:1,slider:1,balcony:1}, furn=state.items.filter(i=>!OPENING[CAT[i.type]?.k]);
+  state.items.filter(o=>PASS[CAT[o.type]?.k]).forEach(o=>{ const wt=o.wt||24, hit=furn.filter(i=>Math.hypot(i.x-o.x,i.y-o.y)<(Math.hypot(i.w,i.d)+Math.hypot(o.w,wt))/2);
+    if(!hit.length)return; c.save(); c.translate(o.x,o.y); c.rotate(o.rot*deg); c.beginPath(); c.rect(-o.w/2,-wt/2,o.w,wt); c.clip(); c.rotate(-o.rot*deg); c.translate(-o.x,-o.y);
+    hit.forEach(i=>drawItem(c,i,P,px,!opts.export&&selection?.type==='item'&&selection.id===i.id)); c.restore(); });
   // Bemaßung
   const allC=state.nodes.length?{x:state.nodes.reduce((s,n)=>s+n.x,0)/state.nodes.length,y:state.nodes.reduce((s,n)=>s+n.y,0)/state.nodes.length}:{x:0,y:0};
   c.textAlign='center'; c.textBaseline='middle';
