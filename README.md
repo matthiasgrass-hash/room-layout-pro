@@ -13,7 +13,7 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Standardmöbel aus dem Menü (Wohnen, Schlafen, Küche, Bad, Arbeiten)
 - Ausgewählte Wände, Türen, Fenster, Möbel und Räume per Stift oder Finger verschieben (Wände auch zentimetergenau); Endpunkt einer ausgewählten Wand ziehen ändert Länge und Winkel
 - Medizintechnik (Einfügen → Medizintechnik): CT GE Revolution ACT maßstäblich aus der Feasibility-Zeichnung (178,4 × 426 cm inkl. Tischverfahrweg), frei verschieb- und drehbar (fein: 0,5°-Schritte am Drehgriff, ±1°/±5°-Tasten, Eingabe mit Nachkommastelle); im DXF auf Layer MEDIZINTECHNIK
-- CT GE Revolution Ascend (215,2 × 431,6 cm inkl. Patiententisch; Tischverfahrweg und Freifläche gestrichelt) und der zugehörige Bedienplatz (Monitore, Tastatur, Konsole, Rechner; 119,5 × 66,8 cm) – maßstäblich aus der GE-Planungs-DWG, als zwei getrennte Objekte
+- CT GE Revolution Ascend (215,2 × 431,6 cm inkl. Patiententisch; Tischverfahrweg und Freifläche gestrichelt) – maßstäblich aus der GE-Planungs-DWG
 - Mammographie GE Senographe Pristina (72 × 131,2 cm, Service-/Freiflächen gestrichelt) und das zugehörige Bedienpult mit Strahlenschutzwand und Monitorarm (123,7 × 59,1 cm; Monitor links per Spiegeln) – maßstäblich aus der GE-Planungs-DWG übernommen, als zwei getrennte Objekte unabhängig platzier- und drehbar
 - Raumname frei eingeben oder aus der Auswahl wählen (Untersuchungsraum, Bedienraum, Technikraum, Arztzimmer, Warten, Umkleide); bei ausgewähltem Raum lässt sich die Beschriftung frei im Raum verschieben
 - Möbel „Arbeitsplatz mit PC“: Tischplatte 160 × 80 cm (Länge/Tiefe = Tischplatte, Maße werden angezeigt) mit Monitor, Tastatur, Maus und Bürostuhl davor
