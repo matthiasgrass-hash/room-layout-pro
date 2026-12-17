@@ -1,6 +1,6 @@
 {
-  "name": "MedPlan – Raumplanung Medizintechnik",
-  "short_name": "MedPlan",
+  "name": "SiteDoc – Planung & Projektdokumentation",
+  "short_name": "SiteDoc",
   "description": "Grundrisse für Medizintechnik skizzieren, bemaßen und als PDF, Bild oder DXF exportieren – optimiert für iPad und Apple Pencil.",
   "lang": "de",
   "start_url": "./",

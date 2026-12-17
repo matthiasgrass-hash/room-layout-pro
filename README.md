@@ -1,4 +1,4 @@
-# MedPlan – Raumplanung für Medizintechnik
+# SiteDoc – Planung & Projektdokumentation (Medizintechnik)
 
 Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Pencil.
 
@@ -67,7 +67,7 @@ Sobald ein Apple Pencil benutzt wird, zeichnet nur noch der Stift und ein Finger
 1. Die App-Adresse in **Safari** öffnen (z. B. `https://<benutzername>.github.io/room-layout-pro/`).
 2. **Teilen** ⬆︎ → **„Zum Home-Bildschirm“** → **Hinzufügen**.
 
-Danach startet „MedPlan“ mit eigenem Symbol im Vollbild ohne Browserleiste. Nach dem ersten Start funktioniert die App auch **ohne Internet** (Zeichnen, Speichern, PDF-Export, PDF-Import); Updates werden beim nächsten Start mit Internet automatisch geladen. Pläne, Notizen und Fotos liegen lokal auf dem Gerät – für eine Sicherung „Datei → Speichern“ nutzen.
+Danach startet „SiteDoc“ mit eigenem Symbol im Vollbild ohne Browserleiste. Nach dem ersten Start funktioniert die App auch **ohne Internet** (Zeichnen, Speichern, PDF-Export, PDF-Import); Updates werden beim nächsten Start mit Internet automatisch geladen. Pläne, Notizen und Fotos liegen lokal auf dem Gerät – für eine Sicherung „Datei → Speichern“ nutzen.
 
 **Update holen:** Die App lädt bei jedem Start mit Internet automatisch die neueste Version. In der Home-Bildschirm-App ggf. vorher ganz schließen (App-Übersicht → nach oben wischen). Alternativ: Regler-Symbol → „Auf Update prüfen und neu laden“ (zeigt auch den App-Stand). Pläne, Notizen und Fotos bleiben dabei erhalten.
 

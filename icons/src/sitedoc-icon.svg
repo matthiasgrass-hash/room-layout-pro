@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
 <defs><pattern id="p" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#ffffff" stroke-opacity=".10" stroke-width="3"/></pattern></defs>
-<rect width="1024" height="1024" fill="#0f2a5c"/><rect width="1024" height="1024" fill="url(#p)"/><g transform="translate(-38 26)"><g transform="translate(102.4 102.4) scale(.8)">
+<rect width="1024" height="1024" fill="#0f2a5c"/><rect width="1024" height="1024" fill="url(#p)"/><g transform="translate(-38 26)">
 <rect x="256" y="300" width="512" height="452" fill="none" stroke="#fff" stroke-width="52"/>
 <g stroke="#7fb0ff" stroke-width="16" fill="none" stroke-linecap="round">
 <path d="M256 196V250M768 196V250M256 220H768"/><path d="M226 190L286 250M738 190L798 250"/>
 <path d="M868 300H814M868 752H814M844 300V752"/><path d="M814 270L874 330M814 722L874 782"/></g>
 <rect x="430" y="276" width="164" height="48" fill="#0f2a5c"/>
 <path d="M430 300 H594" stroke="#fff" stroke-width="10"/><path d="M430 290 H594 M430 310 H594" stroke="#fff" stroke-width="6"/>
-<text x="512" y="562" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="700" font-size="112" fill="#fff" textLength="400" lengthAdjust="spacingAndGlyphs">MedPlan</text>
+<text x="512" y="562" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="700" font-size="112" fill="#fff" textLength="400" lengthAdjust="spacingAndGlyphs">SiteDoc</text>
 
-</g></g></svg>
+</g></svg>
