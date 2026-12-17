@@ -2203,8 +2203,8 @@ $('#notesOverlay').addEventListener('pointerdown',e=>{ if(e.target.id==='notesOv
 $('#notesClear').onclick=()=>{ const ink=settings.notesTab==='ink'; if(ink?!notes.ink.length:!notes.text)return;
   if(!confirm(ink?'Alle Striche der Skizze löschen?':'Den gesamten Notiztext löschen?'))return; if(ink)notes.ink=[]; else { txtSnap(true); txtSet('',0); } saveNotes(); drawInk(); };
 window.addEventListener('resize',()=>{ if(!$('#notesOverlay').hidden&&settings.notesTab==='ink')inkFit(); });
-/* ---------- Fotos: verkleinert (max. 1600 px, JPEG 80 %), lokal in IndexedDB, in der Projektdatei und im PDF ---------- */
-let photos=[]; const PH_MAX=1600, PH_Q=0.8; // lange Seite in px, JPEG-Qualität (ca. 150–300 KB je Foto)
+/* ---------- Fotos: verkleinert (max. 2048 px, JPEG 88 %), lokal in IndexedDB, in der Projektdatei und im PDF ---------- */
+let photos=[]; const PH_MAX=2048, PH_Q=0.88; // lange Seite in px, JPEG-Qualität (ca. 300–600 KB je Foto)
 function idb(){ return new Promise((res,rej)=>{ if(!window.indexedDB)return rej(new Error('kein IndexedDB')); const r=indexedDB.open('grundriss',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
 async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); }
 async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{ const q=db.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
@@ -2239,7 +2239,7 @@ $('#phZoom').addEventListener('click',()=>{ $('#phZoom').hidden=true; });
 // Eingebaute Kamera: jedes Auslösen übernimmt das Foto sofort (ohne Bestätigungsschritt des Systems)
 let camStream=null, camN=0, camIds=[];
 async function openCam(){ if(!navigator.mediaDevices?.getUserMedia){ $('#phCam').click(); return; }
-  try{ camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false}); }
+  try{ camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:4032},height:{ideal:3024}},audio:false}); }
   catch(e){ $('#phCam').click(); return; } // kein Kamerazugriff -> Systemkamera
   const v=$('#camVid'); v.srcObject=camStream; camN=0; camIds=[]; renderCamStrip(); $('#camCount').textContent=''; $('#camView').hidden=false; try{ await v.play(); }catch(_){} }
 function closeCam(){ $('#camView').hidden=true; if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } $('#camVid').srcObject=null;
