@@ -184,6 +184,7 @@ button,select,input{font:inherit;color:var(--ink)}
 .pdfview canvas{display:block;width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .pdfview.zoom canvas{width:220%;max-width:none}
 .pdfcard .actions{flex:none}
+.pdfparts{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pdfparts .note{margin-right:2px}.pdfparts .subtab:disabled{opacity:.4;cursor:default}
 .notescard{width:min(820px,100%);height:min(720px,calc(100dvh - 48px));overflow:hidden}
 .notescard .actions{flex:none}
 .notescard .actions .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -334,6 +335,7 @@ button,select,input{font:inherit;color:var(--ink)}
   <div class="overlay" id="pdfOverlay" hidden role="dialog" aria-labelledby="pdfTitle">
     <div class="card pdfcard">
       <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><button class="btn" id="pdfZoom" aria-pressed="false">Vergrößern</button></div>
+      <div class="pdfparts" id="pdfParts" role="group" aria-label="Inhalt des PDF"><span class="note">Inhalt:</span><button class="subtab" data-part="plan">Grundriss</button><button class="subtab" data-part="notes">Notizen</button><button class="subtab" data-part="photos">Fotos</button></div>
       <div class="pdfview" id="pdfView"><div class="note" id="pdfWait">Vorschau wird erstellt …</div><canvas id="pdfCanvas" hidden></canvas></div>
       <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs">Speichern unter …</button><button class="btn primary" id="pdfSave">PDF speichern</button></div>
     </div>
@@ -1828,8 +1830,12 @@ function exportPng(){ const b0=bounds(), mx=Math.max(b0.x1-b0.x0,b0.y1-b0.y0)+12
   if(pn){ c.font=`600 20px ${fontUi}`; c.fillStyle='#111417'; c.fillText(pn,16,by-34); }
   c.font=`500 13px ${fontNum}`; c.fillStyle='#2e3339'; c.fillText(`Grundriss · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'} · ${new Date().toLocaleDateString('de-DE')}`,16,by-12);
   $('#exportImg').src=oc.toDataURL('image/png'); $('#overlay').hidden=false; }
+function pdfAvail(){ const n=notesData(); return {plan:!!bounds(), notes:!!(n&&((n.text||'').trim()||(n.ink||[]).length)), photos:photos.length>0}; }
+function pdfParts(){ const a=pdfAvail(), want=Object.assign({plan:true,notes:true,photos:true},settings.pdfParts||{}); const r={plan:a.plan&&want.plan,notes:a.notes&&want.notes,photos:a.photos&&want.photos};
+  if(!r.plan&&!r.notes&&!r.photos){ if(a.plan)r.plan=true; else if(a.photos)r.photos=true; else if(a.notes)r.notes=true; } return r; }
 function exportPdf(){
   if(!window.jspdf){toast('PDF-Modul konnte nicht geladen werden – Internetverbindung prüfen');return;}
+  const parts=pdfParts(); if(!parts.plan)return exportPdfExtras(parts);
   const b=bounds(), bw0=b.x1-b.x0, bh0=b.y1-b.y0;
   // Rand für die äußeren Maßketten: 0,26 mm pro Bildschirm-Pixel auf dem Papier → in cm Wirklichkeit
   const padFor=cmPerUi=>30+62*cmPerUi;
@@ -1862,9 +1868,19 @@ function exportPdf(){
   if(logoOn()){ const lh=10, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',rx-lw,fy-lh+0.5,lw,lh); rx-=lw+6; }catch(_){} }
   if(pick.sc){ const one=1000/pick.sc; const sx=rx-one; doc.setDrawColor(34,38,43); doc.setLineWidth(.3);
     doc.line(sx,fy-3,sx+one,fy-3); doc.line(sx,fy-4.5,sx,fy-3); doc.line(sx+one,fy-4.5,sx+one,fy-3); doc.text('1 m',sx+one/2,fy-5.5,{align:'center'}); }
-  const np=addNotesPages(doc)+addPhotoPages(doc);
-  const extra=[notesData()?'Notizen':'',photos.length?photos.length+' Foto'+(photos.length>1?'s':''):''].filter(Boolean).join(', ');
+  const np=(parts.notes?addNotesPages(doc):0)+(parts.photos?addPhotoPages(doc):0);
+  const extra=[parts.notes?'Notizen':'',parts.photos?photos.length+' Foto'+(photos.length>1?'s':''):''].filter(Boolean).join(', ');
   showPdfPreview(doc.output('blob'),planName()+'.pdf',`${pick.fmt.toUpperCase()} ${pick.o==='landscape'?'quer':'hoch'} · ${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich (Plan zu groß für A3 1:200)'}${np?` · ${1+np} Seiten (mit ${extra})`:''}`); }
+// PDF ohne Grundriss: nur Notizen und/oder Fotos auf A4
+function exportPdfExtras(parts){ const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+  const np=(parts.notes?addNotesPages(doc):0)+(parts.photos?addPhotoPages(doc):0); if(!np){ toast('Nichts zu exportieren'); return; } doc.deletePage(1);
+  const what=[parts.notes?'Notizen':'',parts.photos?photos.length+' Foto'+(photos.length>1?'s':''):''].filter(Boolean).join(' und ');
+  const lbl=parts.photos&&!parts.notes?'fotos':parts.notes&&!parts.photos?'notizen':'notizen-fotos'; showPdfPreview(doc.output('blob'),planName().replace(/(^|-)grundriss-/,'$1'+lbl+'-')+'.pdf',`A4 hoch · ${np} Seite${np>1?'n':''} · nur ${what}`); }
+function updPdfParts(){ const a=pdfAvail(), r=pdfParts(); $('#pdfParts').querySelectorAll('[data-part]').forEach(b=>{ const k=b.dataset.part; b.disabled=!a[k]; b.setAttribute('aria-pressed',String(!!r[k]));
+    b.textContent=k==='plan'?'Grundriss':k==='notes'?'Notizen':`Fotos${photos.length?' ('+photos.length+')':''}`; b.title=a[k]?'':'Nicht vorhanden'; }); }
+$('#pdfParts').querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{ const k=b.dataset.part, r=pdfParts(); const next=Object.assign({},r,{[k]:!r[k]});
+  if(!next.plan&&!next.notes&&!next.photos){ toast('Mindestens ein Inhalt muss ausgewählt sein'); return; }
+  settings.pdfParts=next; save(); updPdfParts(); exportPdf(); });
 // Fotos: zwei pro A4-Seite, mit Nummer und Beschriftung
 function addPhotoPages(doc){ if(!photos.length)return 0; const PW=210, PH=297, M=18, CW=PW-2*M, pn=projName(), date=new Date().toLocaleDateString('de-DE'); let pages=0;
   const slotH=(PH-2*M-21-8)/2;
@@ -1901,7 +1917,7 @@ function addNotesPages(doc){ const d=notesData(); if(!d)return 0; const text=(d.
     ctx.restore(); }
   return pages; }
 let pdfPrev=null;
-async function showPdfPreview(blob,name,info){ pdfPrev={blob,name}; const ov=$('#pdfOverlay'), cv2=$('#pdfCanvas'), view=$('#pdfView');
+async function showPdfPreview(blob,name,info){ pdfPrev={blob,name}; updPdfParts(); const ov=$('#pdfOverlay'), cv2=$('#pdfCanvas'), view=$('#pdfView');
   $('#pdfInfo').textContent=name+' · '+info; $('#pdfWait').hidden=false; $('#pdfWait').textContent='Vorschau wird erstellt …'; cv2.hidden=true; view.classList.remove('zoom'); $('#pdfZoom').setAttribute('aria-pressed','false'); $('#pdfZoom').textContent='Vergrößern';
   view.querySelectorAll('iframe,canvas.pdfextra').forEach(f=>f.remove()); ov.hidden=false; $('#pdfSave').focus();
   try{ const lib=await loadPdfJs(); const d=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise; const page=await d.getPage(1);
@@ -2038,7 +2054,7 @@ function exportDxf(){
   saveFile(new Blob([out.join('\r\n')+'\r\n'],{type:'application/dxf'}),planName()+'.dxf'); }
 const exMenu=$('#exportMenu'), exBtn=$('#export');
 exBtn.onclick=()=>{ exMenu.hidden=!exMenu.hidden; exBtn.setAttribute('aria-expanded',!exMenu.hidden);
-  if(!exMenu.hidden){ updateUlUi(); $('#projName').value=state.project||''; $('#logoOn').checked=settings.logoOn!==false; $('#logoOn').disabled=!logoImg; const empty=!bounds(); ['#exSave','#exSaveAs','#exPng','#exPdf','#exDxf'].forEach(q=>$(q).disabled=empty); $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
+  if(!exMenu.hidden){ updateUlUi(); $('#projName').value=state.project||''; $('#logoOn').checked=settings.logoOn!==false; $('#logoOn').disabled=!logoImg; const empty=!bounds(); ['#exSave','#exSaveAs','#exPng','#exDxf'].forEach(q=>$(q).disabled=empty); { const a=pdfAvail(); $('#exPdf').disabled=!a.plan&&!a.notes&&!a.photos; } $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
 const closeEx=()=>{exMenu.hidden=true; exBtn.setAttribute('aria-expanded','false'); buildPanel();};
 $('#logoOn').onchange=e=>{ settings.logoOn=e.target.checked; save(); };
 $('#logoPick').onclick=()=>{ const f=$('#logoFile'); f.value=''; f.click(); };
