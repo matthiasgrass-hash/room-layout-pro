@@ -335,7 +335,7 @@ button,select,input{font:inherit;color:var(--ink)}
   <div class="overlay" id="pdfOverlay" hidden role="dialog" aria-labelledby="pdfTitle">
     <div class="card pdfcard">
       <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><button class="btn" id="pdfZoom" aria-pressed="false">Vergrößern</button></div>
-      <div class="pdfparts" id="pdfParts" role="group" aria-label="Inhalt des PDF"><span class="note">Inhalt:</span><button class="subtab" data-part="plan">Grundriss</button><button class="subtab" data-part="notes">Notizen</button><button class="subtab" data-part="photos">Fotos</button></div>
+      <div class="pdfparts" id="pdfParts" role="group" aria-label="Inhalt des PDF"><span class="note">Inhalt:</span><button class="subtab" data-part="cover">Deckblatt</button><button class="subtab" data-part="plan">Grundriss</button><button class="subtab" data-part="notes">Notizen</button><button class="subtab" data-part="photos">Fotos</button></div>
       <div class="pdfview" id="pdfView"><div class="note" id="pdfWait">Vorschau wird erstellt …</div><canvas id="pdfCanvas" hidden></canvas></div>
       <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs">Speichern unter …</button><button class="btn primary" id="pdfSave">PDF speichern</button></div>
     </div>
@@ -1830,8 +1830,8 @@ function exportPng(){ const b0=bounds(), mx=Math.max(b0.x1-b0.x0,b0.y1-b0.y0)+12
   if(pn){ c.font=`600 20px ${fontUi}`; c.fillStyle='#111417'; c.fillText(pn,16,by-34); }
   c.font=`500 13px ${fontNum}`; c.fillStyle='#2e3339'; c.fillText(`Grundriss · ${settings.measure==='inner'?'Innenmaße':'Achsmaße'} · ${new Date().toLocaleDateString('de-DE')}`,16,by-12);
   $('#exportImg').src=oc.toDataURL('image/png'); $('#overlay').hidden=false; }
-function pdfAvail(){ const n=notesData(); return {plan:!!bounds(), notes:!!(n&&((n.text||'').trim()||(n.ink||[]).length)), photos:photos.length>0}; }
-function pdfParts(){ const a=pdfAvail(), want=Object.assign({plan:true,notes:true,photos:true},settings.pdfParts||{}); const r={plan:a.plan&&want.plan,notes:a.notes&&want.notes,photos:a.photos&&want.photos};
+function pdfAvail(){ const n=notesData(); return {cover:true, plan:!!bounds(), notes:!!(n&&((n.text||'').trim()||(n.ink||[]).length)), photos:photos.length>0}; }
+function pdfParts(){ const a=pdfAvail(), want=Object.assign({cover:true,plan:true,notes:true,photos:true},settings.pdfParts||{}); const r={cover:want.cover!==false,plan:a.plan&&want.plan,notes:a.notes&&want.notes,photos:a.photos&&want.photos};
   if(!r.plan&&!r.notes&&!r.photos){ if(a.plan)r.plan=true; else if(a.photos)r.photos=true; else if(a.notes)r.notes=true; } return r; }
 function exportPdf(){
   if(!window.jspdf){toast('PDF-Modul konnte nicht geladen werden – Internetverbindung prüfen');return;}
@@ -1868,16 +1868,34 @@ function exportPdf(){
   if(logoOn()){ const lh=10, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',rx-lw,fy-lh+0.5,lw,lh); rx-=lw+6; }catch(_){} }
   if(pick.sc){ const one=1000/pick.sc; const sx=rx-one; doc.setDrawColor(34,38,43); doc.setLineWidth(.3);
     doc.line(sx,fy-3,sx+one,fy-3); doc.line(sx,fy-4.5,sx,fy-3); doc.line(sx+one,fy-4.5,sx+one,fy-3); doc.text('1 m',sx+one/2,fy-5.5,{align:'center'}); }
-  const np=(parts.notes?addNotesPages(doc):0)+(parts.photos?addPhotoPages(doc):0);
-  const extra=[parts.notes?'Notizen':'',parts.photos?photos.length+' Foto'+(photos.length>1?'s':''):''].filter(Boolean).join(', ');
+  const nn=parts.notes?addNotesPages(doc):0, nf=parts.photos?addPhotoPages(doc):0; let np=nn+nf;
+  if(parts.cover){ doc.addPage('a4','portrait'); drawCover(doc,[['Grundriss',`${pick.fmt.toUpperCase()} ${pick.o==='landscape'?'quer':'hoch'} · ${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich'}`,2],parts.notes&&['Notizen',nn+' Seite'+(nn>1?'n':''),3],parts.photos&&['Fotos',photos.length+' Foto'+(photos.length>1?'s':''),3+nn]].filter(Boolean)); doc.movePage(doc.getNumberOfPages(),1); np++; }
+  const extra=[parts.cover?'Deckblatt':'',parts.notes?'Notizen':'',parts.photos?photos.length+' Foto'+(photos.length>1?'s':''):''].filter(Boolean).join(', ');
   showPdfPreview(doc.output('blob'),planName()+'.pdf',`${pick.fmt.toUpperCase()} ${pick.o==='landscape'?'quer':'hoch'} · ${pick.sc?'Maßstab 1:'+pick.sc:'nicht maßstäblich (Plan zu groß für A3 1:200)'}${np?` · ${1+np} Seiten (mit ${extra})`:''}`); }
+// Deckblatt (A4 hoch): Titel, Projektname, Datum, Inhaltsverzeichnis
+function drawCover(doc,toc){ const PW=210, PH=297, M=22, pn=projName(); const ink=[34,38,43], mut=[106,112,120], acc=[43,87,204];
+  if(logoOn()){ const lh=16, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',PW-M-lw,M-2,lw,lh); }catch(_){} }
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(...acc); doc.text('MedPlan',M,M+6);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...mut); doc.text('Raumplanung Medizintechnik',M,M+11);
+  doc.setFillColor(...acc); doc.rect(M,92,14,1.6,'F');
+  doc.setFont('helvetica','bold'); doc.setFontSize(34); doc.setTextColor(...ink); doc.text('Projektreport',M,110);
+  doc.setFont('helvetica','normal'); doc.setFontSize(18); doc.setTextColor(...(pn?ink:mut));
+  const nl=doc.splitTextToSize(pn||'Ohne Projektname',PW-2*M); doc.text(nl,M,124);
+  let y=124+nl.length*8+4; doc.setFontSize(12); doc.setTextColor(...mut); doc.text(new Date().toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}),M,y);
+  y=Math.max(y+28,175); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...mut); doc.text('INHALT',M,y); y+=4; doc.setDrawColor(210); doc.setLineWidth(.3); doc.line(M,y,PW-M,y); y+=9;
+  toc.forEach(([t,d,pg])=>{ doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...ink); doc.text(t,M,y);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...mut); doc.text(d,M+42,y); doc.setTextColor(...ink); doc.setFontSize(12); doc.text('Seite '+pg,PW-M,y,{align:'right'}); y+=6;
+    doc.setDrawColor(232); doc.line(M,y,PW-M,y); y+=8; });
+  doc.setDrawColor(210); doc.line(M,PH-M-6,PW-M,PH-M-6); doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...mut);
+  doc.text('erstellt mit MedPlan',M,PH-M); doc.text(new Date().toLocaleDateString('de-DE'),PW-M,PH-M,{align:'right'}); }
 // PDF ohne Grundriss: nur Notizen und/oder Fotos auf A4
 function exportPdfExtras(parts){ const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
-  const np=(parts.notes?addNotesPages(doc):0)+(parts.photos?addPhotoPages(doc):0); if(!np){ toast('Nichts zu exportieren'); return; } doc.deletePage(1);
+  const nn=parts.notes?addNotesPages(doc):0, nf=parts.photos?addPhotoPages(doc):0, np=nn+nf; if(!np){ toast('Nichts zu exportieren'); return; }
+  if(parts.cover){ doc.setPage(1); drawCover(doc,[parts.notes&&['Notizen',nn+' Seite'+(nn>1?'n':''),2],parts.photos&&['Fotos',photos.length+' Foto'+(photos.length>1?'s':''),2+nn]].filter(Boolean)); } else doc.deletePage(1);
   const what=[parts.notes?'Notizen':'',parts.photos?photos.length+' Foto'+(photos.length>1?'s':''):''].filter(Boolean).join(' und ');
-  const lbl=parts.photos&&!parts.notes?'fotos':parts.notes&&!parts.photos?'notizen':'notizen-fotos'; showPdfPreview(doc.output('blob'),planName().replace(/(^|-)grundriss-/,'$1'+lbl+'-')+'.pdf',`A4 hoch · ${np} Seite${np>1?'n':''} · nur ${what}`); }
+  const lbl=parts.photos&&!parts.notes?'fotos':parts.notes&&!parts.photos?'notizen':'notizen-fotos'; showPdfPreview(doc.output('blob'),planName().replace(/(^|-)grundriss-/,'$1'+lbl+'-')+'.pdf',`A4 hoch · ${np+(parts.cover?1:0)} Seite${np+(parts.cover?1:0)>1?'n':''} · ${parts.cover?'Deckblatt, ':'nur '}${what}`); }
 function updPdfParts(){ const a=pdfAvail(), r=pdfParts(); $('#pdfParts').querySelectorAll('[data-part]').forEach(b=>{ const k=b.dataset.part; b.disabled=!a[k]; b.setAttribute('aria-pressed',String(!!r[k]));
-    b.textContent=k==='plan'?'Grundriss':k==='notes'?'Notizen':`Fotos${photos.length?' ('+photos.length+')':''}`; b.title=a[k]?'':'Nicht vorhanden'; }); }
+    b.textContent=k==='cover'?'Deckblatt':k==='plan'?'Grundriss':k==='notes'?'Notizen':`Fotos${photos.length?' ('+photos.length+')':''}`; b.title=a[k]?'':'Nicht vorhanden'; }); }
 $('#pdfParts').querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{ const k=b.dataset.part, r=pdfParts(); const next=Object.assign({},r,{[k]:!r[k]});
   if(!next.plan&&!next.notes&&!next.photos){ toast('Mindestens ein Inhalt muss ausgewählt sein'); return; }
   settings.pdfParts=next; save(); updPdfParts(); exportPdf(); });
