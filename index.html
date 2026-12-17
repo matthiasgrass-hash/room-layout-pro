@@ -1801,7 +1801,7 @@ function toggleUlMove(on){ ulMove=on; updateUlUi(); if(on){ selection=null; buil
 function savePlanFile(ask){
   const d=new Date(), pad=n=>String(n).padStart(2,'0');
   const name=`${planName()}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
-  state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure},underlay:ulData(),notes:notesData(),photos:photos.length?photos:undefined};
+  state.wsv=2; const data={app:'grundriss',version:2,saved:d.toISOString(),state,settings:{measure:settings.measure,pdfParts:settings.pdfParts,logoOn:settings.logoOn},logo:settings.logoData||undefined,underlay:ulData(),notes:notesData(),photos:photos.length?photos:undefined};
   const json=JSON.stringify(data), kb=Math.round(json.length/1024);
   const parts=[photos.length?photos.length+' Foto'+(photos.length>1?'s':''):'',notesData()?'Notizen':''].filter(Boolean);
   saveFile(new Blob([json],{type:'application/json'}),name,ask,(parts.length?'mit '+parts.join(' und ')+', ':'')+(kb>1024?(kb/1024).toFixed(1).replace('.',',')+' MB':kb+' KB')); }
@@ -1823,6 +1823,8 @@ function openPlanFile(file){
     checkpoint();
     state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]}; if(typeof st.project==='string')state.project=st.project; if(st.meta&&typeof st.meta==='object')state.meta=st.meta; if(st.wsv)state.wsv=st.wsv;
     if(o.settings&&o.settings.measure)settings.measure=o.settings.measure;
+    if(o.settings&&o.settings.pdfParts&&typeof o.settings.pdfParts==='object')settings.pdfParts=o.settings.pdfParts;
+    if(typeof o.logo==='string'&&o.logo.startsWith('data:image/')){ settings.logoData=o.logo; settings.logoOn=o.settings&&o.settings.logoOn===false?false:true; setLogo(o.logo); }
     migrateState(state); try{planarize();}catch(_){}
     setNotes(o.notes||null); setPhotos(Array.isArray(o.photos)?o.photos:[]); calib=null; ulMove=false; setBar(null); setUnderlay(o.underlay||null,()=>saveUnderlay()); if(!o.underlay)saveUnderlay();
     selection=null; validateSel(); commitUI(); fit();

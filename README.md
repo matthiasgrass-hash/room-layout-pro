@@ -29,7 +29,7 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 - Flächen farbig füllen (10 Farben) und Bodenmuster (Parkett, Fliesen, Dielen); Möbel einfärben
 - Helle und dunkle Darstellung (Mond-Symbol oben rechts)
 - Bibliothek mit Vorschaubildern für Räume, Türen, Fenster und Möbel
-- Speichern, Speichern unter … & Öffnen (Datei → Projekt): der ganze Plan als .json-Datei – verlustfrei, klein, jederzeit wieder bearbeitbar. „Speichern unter …“ lässt Ort und Dateinamen wählen (Chrome/Edge: Systemdialog; iPad: Name eingeben, Ort im Teilen-Menü „In Dateien sichern“). Zusätzlich speichert die App automatisch im Browser.
+- Speichern, Speichern unter … & Öffnen (Datei → Projekt): das ganze Projekt in einer .json-Datei – Plan, Fotos mit Beschriftung, Notizen (Text und Skizze), PDF-Unterlage, Projektname, Deckblatt-Angaben, eigenes Logo und PDF-Auswahl; Bilder stecken als Base64-Text in der Datei. Verlustfrei, per Mail teilbar und auf jedem Gerät wieder vollständig zu öffnen. „Speichern unter …“ lässt Ort und Dateinamen wählen (Chrome/Edge: Systemdialog; iPad: Name eingeben, Ort im Teilen-Menü „In Dateien sichern“). Zusätzlich speichert die App automatisch im Browser.
 - Projektname (optional): erscheint im Kopf von Bild, PDF und DXF (Layer PLANKOPF) und im Dateinamen
 - PDF-Grundriss importieren (Datei → Projekt): Aus einem Vektor-PDF (z. B. aus CAD exportiert) werden **Wände (mit Dicke), Räume (mit Namen aus dem PDF), Türen und Fenster** erkannt und als ganz normale, bearbeitbare Plan-Elemente angelegt.
   - Steht im PDF ein Maßstab (z. B. „M 1:50“), wird er erkannt und auf Wunsch übernommen.
