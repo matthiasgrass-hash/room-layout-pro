@@ -1875,8 +1875,6 @@ function exportPdf(){
 // Deckblatt (A4 hoch): Titel, Projektname, Datum, Inhaltsverzeichnis
 function drawCover(doc,toc){ const PW=210, PH=297, M=22, pn=projName(); const ink=[34,38,43], mut=[106,112,120], acc=[43,87,204];
   if(logoOn()){ const lh=16, lw=lh*logoImg.width/logoImg.height; try{ doc.addImage(logoImg.src,'PNG',PW-M-lw,M-2,lw,lh); }catch(_){} }
-  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(...acc); doc.text('MedPlan',M,M+6);
-  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...mut); doc.text('Raumplanung Medizintechnik',M,M+11);
   doc.setFillColor(...acc); doc.rect(M,92,14,1.6,'F');
   doc.setFont('helvetica','bold'); doc.setFontSize(34); doc.setTextColor(...ink); doc.text('Projektreport',M,110);
   doc.setFont('helvetica','normal'); doc.setFontSize(18); doc.setTextColor(...(pn?ink:mut));
@@ -1887,7 +1885,7 @@ function drawCover(doc,toc){ const PW=210, PH=297, M=22, pn=projName(); const in
     doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...mut); doc.text(d,M+42,y); doc.setTextColor(...ink); doc.setFontSize(12); doc.text('Seite '+pg,PW-M,y,{align:'right'}); y+=6;
     doc.setDrawColor(232); doc.line(M,y,PW-M,y); y+=8; });
   doc.setDrawColor(210); doc.line(M,PH-M-6,PW-M,PH-M-6); doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(...mut);
-  doc.text('erstellt mit MedPlan',M,PH-M); doc.text(new Date().toLocaleDateString('de-DE'),PW-M,PH-M,{align:'right'}); }
+  doc.text(pn||'Projektreport',M,PH-M); doc.text(new Date().toLocaleDateString('de-DE'),PW-M,PH-M,{align:'right'}); }
 // PDF ohne Grundriss: nur Notizen und/oder Fotos auf A4
 function exportPdfExtras(parts){ const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
   const nn=parts.notes?addNotesPages(doc):0, nf=parts.photos?addPhotoPages(doc):0, np=nn+nf; if(!np){ toast('Nichts zu exportieren'); return; }
