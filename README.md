@@ -50,7 +50,9 @@ Einfaches Grundriss-Programm für den Browser, gemacht fürs iPad mit Apple Penc
 | Tippen | Wand, Raum oder Möbel auswählen |
 | Zwei Finger / Mausrad | Zoomen (das Symbol ⛶ oben neben „Datei“ zeigt den ganzen Plan) |
 
-**PDF-Inhalt wählen:** In der PDF-Vorschau lassen sich Grundriss, Notizen und Fotos einzeln an- und abwählen – z. B. nur die Fotos als A4-PDF. Die Vorschau aktualisiert sich sofort, die Auswahl wird gemerkt.
+**Deckblatt „Projektreport“:** Projektname, Datum, Logo und automatisches Inhaltsverzeichnis. Optional (nur wenn ausgefüllt, Datei-Menü → „Angaben fürs Deckblatt“): Standort/Adresse und „Erstellt von“ (Name, Funktion, Telefon, E-Mail – wird für neue Projekte vorausgefüllt); die platzierten Medizintechnik-Geräte werden automatisch aufgelistet.
+
+**PDF-Inhalt wählen:** In der PDF-Vorschau lassen sich Deckblatt, Grundriss, Notizen und Fotos einzeln an- und abwählen – z. B. nur die Fotos als A4-PDF. Die Vorschau aktualisiert sich sofort, die Auswahl wird gemerkt.
 
 **Fotos:** Das Kamera-Symbol oben in der Leiste öffnet die Projektfotos – der runde Kamera-Knopf unten startet die eingebaute Kamera (jedes Auslösen übernimmt das Foto sofort), „Mediathek“ übernimmt vorhandene Bilder. Jedes Foto wird auf max. 1600 px (JPEG 80 %) verkleinert (typisch 150–300 KB), kann beschriftet werden, wird mit „Speichern“ in der Projektdatei abgelegt und im PDF-Export auf eigenen A4-Seiten (zwei Fotos pro Seite, mit Nummer und Beschriftung) angehängt. Die Zahl am Symbol zeigt die Anzahl der Fotos.
 
