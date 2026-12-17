@@ -125,6 +125,7 @@ button,select,input{font:inherit;color:var(--ink)}
 .row input,.row select{font-size:16px;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--sheet);padding:0 10px;width:120px}
 .row input[inputmode]{font-family:var(--f-num);text-align:right;font-size:16px}
 .row input.wide{width:150px;text-align:left;font-family:var(--f-ui)}
+.metabox{border:1px solid var(--line);border-radius:10px;padding:0 10px;margin:0 0 4px}.metabox summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px;font-size:14px}.metabox[open]{padding-bottom:8px}.metabox .note{font-size:12px}
 .projfield{display:grid;gap:5px;margin:2px 0 4px}
 .projfield label{color:var(--muted);font-size:13px}
 .projfield input{font-size:16px;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--sheet);color:var(--ink);padding:0 10px;width:100%;box-sizing:border-box;font-family:var(--f-ui)}
@@ -288,6 +289,14 @@ button,select,input{font:inherit;color:var(--ink)}
   <div class="settings" id="exportMenu" hidden>
     <strong>Projekt</strong>
     <div class="projfield"><label for="projName">Projektname (optional) – erscheint in Bild, PDF und CAD</label><input id="projName" type="text" enterkeyhint="done" autocomplete="off" placeholder="z. B. Praxis Müller, CT-Raum"></div>
+    <details class="metabox" id="metaBox"><summary>Angaben fürs Deckblatt <span class="note">(optional)</span></summary>
+      <div class="projfield"><label for="mSite">Standort / Adresse</label><input id="mSite" data-m="site" type="text" autocomplete="off" enterkeyhint="next" placeholder="z. B. Klinikum Nord, Haus B, 2. OG, Raum 2.114"></div>
+      <div class="projfield"><label for="mName">Erstellt von – Name</label><input id="mName" data-m="name" type="text" autocomplete="name" enterkeyhint="next"></div>
+      <div class="projfield"><label for="mRole">Funktion</label><input id="mRole" data-m="role" type="text" autocomplete="organization-title" enterkeyhint="next" placeholder="z. B. Projektleitung"></div>
+      <div class="projfield"><label for="mPhone">Telefon</label><input id="mPhone" data-m="phone" type="tel" autocomplete="tel" enterkeyhint="next"></div>
+      <div class="projfield"><label for="mMail">E-Mail</label><input id="mMail" data-m="mail" type="email" autocomplete="email" enterkeyhint="done"></div>
+      <p class="note">Leere Felder erscheinen nicht im PDF. „Erstellt von“ wird für neue Projekte vorausgefüllt.</p>
+    </details>
     <div class="logorow"><label class="toggle" for="logoOn"><input type="checkbox" id="logoOn"> Logo im Export</label><img id="logoPrev" alt=""><button class="btn small" id="logoPick" type="button">Ändern …</button><input type="file" id="logoFile" accept="image/*" hidden></div>
     <button class="btn menu" id="exSave"><b>Speichern</b><span>Plan als .json – später weiterbearbeiten</span></button>
     <button class="btn menu" id="exSaveAs"><b>Speichern unter …</b><span>Ort und Dateinamen selbst wählen</span></button>
@@ -1812,7 +1821,7 @@ function openPlanFile(file){
     const ok=st&&['nodes','walls','rooms','items'].every(k=>Array.isArray(st[k]||[]))&&Array.isArray(st.nodes)&&Array.isArray(st.walls);
     if(!ok){ toast('Diese Datei enthält keinen Grundriss. Bitte eine mit „Speichern“ erstellte .json wählen.'); return; }
     checkpoint();
-    state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]}; if(typeof st.project==='string')state.project=st.project; if(st.wsv)state.wsv=st.wsv;
+    state={nodes:st.nodes,walls:st.walls,rooms:st.rooms||[],items:st.items||[]}; if(typeof st.project==='string')state.project=st.project; if(st.meta&&typeof st.meta==='object')state.meta=st.meta; if(st.wsv)state.wsv=st.wsv;
     if(o.settings&&o.settings.measure)settings.measure=o.settings.measure;
     migrateState(state); try{planarize();}catch(_){}
     setNotes(o.notes||null); setPhotos(Array.isArray(o.photos)?o.photos:[]); calib=null; ulMove=false; setBar(null); setUnderlay(o.underlay||null,()=>saveUnderlay()); if(!o.underlay)saveUnderlay();
@@ -1880,7 +1889,15 @@ function drawCover(doc,toc){ const PW=210, PH=297, M=22, pn=projName(); const in
   doc.setFont('helvetica','normal'); doc.setFontSize(18); doc.setTextColor(...(pn?ink:mut));
   const nl=doc.splitTextToSize(pn||'Ohne Projektname',PW-2*M); doc.text(nl,M,124);
   let y=124+nl.length*8+4; doc.setFontSize(12); doc.setTextColor(...mut); doc.text(new Date().toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}),M,y);
-  y=Math.max(y+28,175); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...mut); doc.text('INHALT',M,y); y+=4; doc.setDrawColor(210); doc.setLineWidth(.3); doc.line(M,y,PW-M,y); y+=9;
+  // Zusatzangaben – nur ausgefüllte erscheinen
+  const m=projMeta(), t=v=>(v||'').trim(), rows=[];
+  if(t(m.site))rows.push(['Standort',[t(m.site)]]);
+  const who=[[t(m.name),t(m.role)].filter(Boolean).join(', '),[t(m.phone),t(m.mail)].filter(Boolean).join(' · ')].filter(Boolean); if(who.length)rows.push(['Erstellt von',who]);
+  const dev={}; state.items.forEach(it=>{ const c=CAT[it.type]; if(c&&MEDGEO[c.k]){ const n=c.n; dev[n]=(dev[n]||0)+1; } });
+  const dl=Object.entries(dev).map(([n,c])=>(c>1?c+' × ':'')+n); if(dl.length)rows.push(['Geräte',dl]);
+  if(rows.length){ y+=16; rows.forEach(([lab,vals])=>{ doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...mut); doc.text(lab.toUpperCase(),M,y);
+      doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...ink); let yy=y; vals.forEach(v=>{ const ln=doc.splitTextToSize(v,PW-2*M-42); doc.text(ln,M+42,yy); yy+=ln.length*5.2; }); y=Math.max(y+6,yy)+3.5; }); }
+  y=Math.max(y+(rows.length?14:28),175); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...mut); doc.text('INHALT',M,y); y+=4; doc.setDrawColor(210); doc.setLineWidth(.3); doc.line(M,y,PW-M,y); y+=9;
   toc.forEach(([t,d,pg])=>{ doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(...ink); doc.text(t,M,y);
     doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...mut); doc.text(d,M+42,y); doc.setTextColor(...ink); doc.setFontSize(12); doc.text('Seite '+pg,PW-M,y,{align:'right'}); y+=6;
     doc.setDrawColor(232); doc.line(M,y,PW-M,y); y+=8; });
@@ -2070,7 +2087,7 @@ function exportDxf(){
   saveFile(new Blob([out.join('\r\n')+'\r\n'],{type:'application/dxf'}),planName()+'.dxf'); }
 const exMenu=$('#exportMenu'), exBtn=$('#export');
 exBtn.onclick=()=>{ exMenu.hidden=!exMenu.hidden; exBtn.setAttribute('aria-expanded',!exMenu.hidden);
-  if(!exMenu.hidden){ updateUlUi(); $('#projName').value=state.project||''; $('#logoOn').checked=settings.logoOn!==false; $('#logoOn').disabled=!logoImg; const empty=!bounds(); ['#exSave','#exSaveAs','#exPng','#exDxf'].forEach(q=>$(q).disabled=empty); { const a=pdfAvail(); $('#exPdf').disabled=!a.plan&&!a.notes&&!a.photos; } $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
+  if(!exMenu.hidden){ updateUlUi(); $('#projName').value=state.project||''; fillMeta(); $('#logoOn').checked=settings.logoOn!==false; $('#logoOn').disabled=!logoImg; const empty=!bounds(); ['#exSave','#exSaveAs','#exPng','#exDxf'].forEach(q=>$(q).disabled=empty); { const a=pdfAvail(); $('#exPdf').disabled=!a.plan&&!a.notes&&!a.photos; } $('#settings').hidden=true; $('#clearMenu').hidden=true; panel.hidden=true; } else buildPanel(); };
 const closeEx=()=>{exMenu.hidden=true; exBtn.setAttribute('aria-expanded','false'); buildPanel();};
 $('#logoOn').onchange=e=>{ settings.logoOn=e.target.checked; save(); };
 $('#logoPick').onclick=()=>{ const f=$('#logoFile'); f.value=''; f.click(); };
@@ -2080,6 +2097,12 @@ $('#logoFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f)re
     im.onerror=()=>toast('Bild konnte nicht gelesen werden. Bitte PNG oder JPG wählen.'); im.src=rd.result; };
   rd.readAsDataURL(f); };
 loadLogo();
+const AUTH=['name','role','phone','mail'];
+function projMeta(){ const m=Object.assign({},state.meta||{}); if(!state.meta){ const a=settings.author||{}; AUTH.forEach(k=>{ if(a[k])m[k]=a[k]; }); } return m; }
+function fillMeta(){ const m=projMeta(); document.querySelectorAll('#metaBox [data-m]').forEach(i=>i.value=m[i.dataset.m]||''); }
+document.querySelectorAll('#metaBox [data-m]').forEach(i=>{ i.oninput=()=>{ const m=projMeta(); m[i.dataset.m]=i.value; state.meta=m;
+    if(AUTH.includes(i.dataset.m)){ settings.author=Object.assign({},settings.author||{},{[i.dataset.m]:i.value}); } save(); };
+  i.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const all=[...document.querySelectorAll('#metaBox [data-m]')], n=all[all.indexOf(i)+1]; n?n.focus():i.blur(); } }; });
 const pnIn=$('#projName'); pnIn.oninput=()=>{ state.project=pnIn.value; save(); }; pnIn.onkeydown=e=>{ if(e.key==='Enter')pnIn.blur(); };
 $('#exPhoto').onclick=()=>{ closeEx(); const f=$('#photoFile'); f.value=''; f.click(); };
 $('#photoFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)importPlanFile(f); };
