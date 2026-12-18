@@ -185,6 +185,11 @@ button,select,input{font:inherit;color:var(--ink)}
 .pdfview canvas{display:block;width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .pdfview.zoom canvas{width:220%;max-width:none}
 .pdfcard .actions{flex:none}
+.pdfcard .actions .btn{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pdfcard .actions .btn{padding:0 8px}
+@media (max-width:820px){ .pdfcard .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px} }
+@media (max-width:560px){ #pdfOverlay{padding:10px} #pdfOverlay .card{padding:12px} .pdfcard{height:calc(100dvh - 20px)} .pdfcard .actions .lg{display:none} }
+.pdfcard .actions .sm{display:none} @media (max-width:560px){ .pdfcard .actions .sm{display:inline} }
 .pdfparts{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pdfparts .note{margin-right:2px}.pdfparts .subtab:disabled{opacity:.4;cursor:default}
 .notescard{width:min(820px,100%);height:min(720px,calc(100dvh - 48px));overflow:hidden}
 .notescard .actions{flex:none}
@@ -347,7 +352,7 @@ button,select,input{font:inherit;color:var(--ink)}
       <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><button class="btn" id="pdfZoom" aria-pressed="false">Vergrößern</button></div>
       <div class="pdfparts" id="pdfParts" role="group" aria-label="Inhalt des PDF"><span class="note">Inhalt:</span><button class="subtab" data-part="cover">Deckblatt</button><button class="subtab" data-part="plan">Grundriss</button><button class="subtab" data-part="notes">Notizen</button><button class="subtab" data-part="photos">Fotos</button></div>
       <div class="pdfview" id="pdfView"><div class="note" id="pdfWait">Vorschau wird erstellt …</div><canvas id="pdfCanvas" hidden></canvas></div>
-      <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs">Speichern unter …</button><button class="btn" id="pdfSend"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>Speichern &amp; senden</button><button class="btn primary" id="pdfSave">PDF speichern</button></div>
+      <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs"><span class="lg">Speichern unter …</span><span class="sm">Speichern unter …</span></button><button class="btn" id="pdfSend"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span class="lg">Speichern &amp; senden</span><span class="sm">Senden</span></button><button class="btn primary" id="pdfSave"><span class="lg">PDF speichern</span><span class="sm">Speichern</span></button></div>
     </div>
   </div>
   <div class="overlay" id="notesOverlay" hidden role="dialog" aria-labelledby="notesTitle">
