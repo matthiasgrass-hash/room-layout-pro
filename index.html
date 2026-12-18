@@ -347,7 +347,7 @@ button,select,input{font:inherit;color:var(--ink)}
       <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><button class="btn" id="pdfZoom" aria-pressed="false">Vergrößern</button></div>
       <div class="pdfparts" id="pdfParts" role="group" aria-label="Inhalt des PDF"><span class="note">Inhalt:</span><button class="subtab" data-part="cover">Deckblatt</button><button class="subtab" data-part="plan">Grundriss</button><button class="subtab" data-part="notes">Notizen</button><button class="subtab" data-part="photos">Fotos</button></div>
       <div class="pdfview" id="pdfView"><div class="note" id="pdfWait">Vorschau wird erstellt …</div><canvas id="pdfCanvas" hidden></canvas></div>
-      <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs">Speichern unter …</button><button class="btn primary" id="pdfSave">PDF speichern</button></div>
+      <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs">Speichern unter …</button><button class="btn" id="pdfSend"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>Speichern &amp; senden</button><button class="btn primary" id="pdfSave">PDF speichern</button></div>
     </div>
   </div>
   <div class="overlay" id="notesOverlay" hidden role="dialog" aria-labelledby="notesTitle">
@@ -1553,6 +1553,18 @@ async function saveFile(blob,name,ask,note){ const nt_=note?' – '+note:'';
   catch(e){ if(e&&e.name==='AbortError')return; }
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast(name+' wird gespeichert'+nt_); }
+/* ---------- Speichern & senden (Mail, Nachrichten, AirDrop …) ---------- */
+async function saveAndSend(blob,name){ const pn=projName(), date=new Date().toLocaleDateString('de-DE');
+  const subj=(pn?'Projektreport '+pn:'Projektreport')+' – '+date, body=`Hallo,\n\nanbei der Projektreport${pn?' „'+pn+'“':''} vom ${date} als PDF.\n\nViele Grüße`;
+  const file=new File([blob],name,{type:blob.type}), touch='ontouchend' in document;
+  const canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  if(canShare&&touch){ // iPad/iPhone: ein Teilen-Menü – Mail, Nachrichten, AirDrop und „In Dateien sichern“
+    try{ await navigator.share({files:[file],title:subj,text:body}); toast(name+' übergeben'); }catch(e){ if(!(e&&e.name==='AbortError'))toast('Teilen nicht möglich – bitte „PDF speichern“ nutzen'); } return; }
+  await saveFile(blob,name); // PC/Mac: erst speichern …
+  if(canShare){ try{ await navigator.share({files:[file],title:subj,text:body}); return; }catch(e){ if(e&&e.name==='AbortError')return; } }
+  // … dann Mail mit Betreff und Text öffnen; Anhang per Hand (mailto kann keine Dateien anhängen)
+  location.href='mailto:?subject='+encodeURIComponent(subj)+'&body='+encodeURIComponent(body.replace('als PDF.','als PDF ('+name+').'));
+  setTimeout(()=>toast('PDF gespeichert – bitte „'+name+'“ in der Mail anhängen'),600); }
 /* ---------- Fotos als JPEG exportieren ---------- */
 const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
 function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
@@ -2258,6 +2270,7 @@ $('#phTake').onclick=openCam; $('#phPick').onclick=()=>$('#phLib').click();
 $('#phExport').onclick=()=>exportPhotos();
 $('#phClearAll').onclick=()=>{ if(!photos.length||!confirm(`Alle ${photos.length} Fotos löschen?`))return; photos=[]; savePhotos(); renderPhotos(); };
 $('#pdfSave').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name); };
+$('#pdfSend').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveAndSend(p_.blob,p_.name); };
 $('#pdfSaveAs').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name,true); };
 $('#pdfZoom').onclick=()=>{ const v=$('#pdfView'), on=!v.classList.contains('zoom'); v.classList.toggle('zoom',on); $('#pdfZoom').setAttribute('aria-pressed',on); $('#pdfZoom').textContent=on?'Ganze Seite':'Vergrößern'; };
 $('#pdfCanvas').ondblclick=()=>$('#pdfZoom').click();
