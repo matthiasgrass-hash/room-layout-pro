@@ -190,7 +190,7 @@ button,select,input{font:inherit;color:var(--ink)}
 .pdfcard .actions .btn{padding:0 8px}
 .pdfcard .actions .btn:not(.primary){background:var(--accent-soft);border-color:transparent;color:var(--accent)}
 .pdfcard .actions .btn:not(.primary):hover{filter:brightness(1.08)}
-@media (max-width:820px){ .pdfcard .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px} }
+@media (max-width:820px){ .pdfcard .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px} .pdfcard .actions .primary{grid-column:1/-1} }
 @media (max-width:560px){ #pdfOverlay{padding:10px} #pdfOverlay .card{padding:12px} .pdfcard{height:calc(100dvh - 20px)} .pdfcard .actions .lg{display:none} }
 .pdfcard .actions .sm{display:none} @media (max-width:560px){ .pdfcard .actions .sm{display:inline} }
 .pdfparts{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pdfparts .note{margin-right:2px}.pdfparts .subtab:disabled{opacity:.4;cursor:default}
@@ -352,10 +352,10 @@ button,select,input{font:inherit;color:var(--ink)}
   <div class="toast" id="toast"></div>
   <div class="overlay" id="pdfOverlay" hidden role="dialog" aria-labelledby="pdfTitle">
     <div class="card pdfcard">
-      <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><div class="pdfhr"><button class="btn" id="pdfZoom" aria-pressed="false">Vergrößern</button><button class="xclose" id="pdfX" title="Schließen" aria-label="PDF-Vorschau schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+      <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><div class="pdfhr"><button class="xclose" id="pdfX" title="Schließen" aria-label="PDF-Vorschau schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
       <div class="pdfparts" id="pdfParts" role="group" aria-label="Inhalt des PDF"><span class="note">Inhalt:</span><button class="subtab" data-part="cover">Deckblatt</button><button class="subtab" data-part="plan">Grundriss</button><button class="subtab" data-part="notes">Notizen</button><button class="subtab" data-part="photos">Fotos</button></div>
       <div class="pdfview" id="pdfView"><div class="note" id="pdfWait">Vorschau wird erstellt …</div><canvas id="pdfCanvas" hidden></canvas></div>
-      <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs"><span class="lg">Speichern unter …</span><span class="sm">Speichern unter …</span></button><button class="btn" id="pdfSend"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span class="lg">Speichern &amp; senden</span><span class="sm">Senden</span></button><button class="btn primary" id="pdfSave"><span class="lg">PDF speichern</span><span class="sm">Speichern</span></button></div>
+      <div class="actions"><button class="btn" id="pdfSaveAs"><span class="lg">Speichern unter …</span><span class="sm">Speichern unter …</span></button><button class="btn" id="pdfSend"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span class="lg">Speichern &amp; senden</span><span class="sm">Senden</span></button><button class="btn primary" id="pdfSave"><span class="lg">PDF speichern</span><span class="sm">Speichern</span></button></div>
     </div>
   </div>
   <div class="overlay" id="notesOverlay" hidden role="dialog" aria-labelledby="notesTitle">
@@ -1998,7 +1998,7 @@ function addNotesPages(doc){ const d=notesData(); if(!d)return 0; const text=(d.
   return pages; }
 let pdfPrev=null;
 async function showPdfPreview(blob,name,info){ pdfPrev={blob,name}; updPdfParts(); const ov=$('#pdfOverlay'), cv2=$('#pdfCanvas'), view=$('#pdfView');
-  $('#pdfInfo').textContent=name+' · '+info; $('#pdfWait').hidden=false; $('#pdfWait').textContent='Vorschau wird erstellt …'; cv2.hidden=true; view.classList.remove('zoom'); $('#pdfZoom').setAttribute('aria-pressed','false'); $('#pdfZoom').textContent='Vergrößern';
+  $('#pdfInfo').textContent=name+' · '+info; $('#pdfWait').hidden=false; $('#pdfWait').textContent='Vorschau wird erstellt …'; cv2.hidden=true; view.classList.remove('zoom'); 
   view.querySelectorAll('iframe,canvas.pdfextra').forEach(f=>f.remove()); ov.hidden=false; $('#pdfSave').focus();
   try{ const lib=await loadPdfJs(); const d=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise; const page=await d.getPage(1);
     const vp1=page.getViewport({scale:1}); const target=Math.min(3600,Math.max(1600,view.clientWidth*(window.devicePixelRatio||1)*2.2)); const vp=page.getViewport({scale:target/vp1.width});
@@ -2167,7 +2167,7 @@ if(location.hash==='#test')window.__t={get view(){return view;},get ul(){return 
 $('#exSave').onclick=()=>{closeEx(); savePlanFile(false);}; $('#exSaveAs').onclick=()=>{closeEx(); savePlanFile(true);}; $('#exOpen').onclick=()=>{closeEx(); const f=$('#openFile'); f.value=''; f.click();};
 $('#openFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)openPlanFile(f); };
 $('#exPng').onclick=()=>{closeEx(); exportPng();}; $('#exPdf').onclick=()=>{closeEx(); exportPdf();}; $('#exDxf').onclick=()=>{closeEx(); exportDxf();}; $('#exPhotos').onclick=()=>{closeEx(); exportPhotos();};
-$('#pdfClose').onclick=closePdfPreview; $('#pdfX').onclick=closePdfPreview;
+$('#pdfX').onclick=closePdfPreview;
 /* ---------- Notizen (Text + Handschrift), getrennt vom Plan-Verlauf gespeichert ---------- */
 const NOTES_KEY='grundriss.notes', INK_W=1000, INK_H=700;
 let notes={text:'',ink:[]}, inkPen='#1d2733', inkErase=false, inkCur=null;
@@ -2280,8 +2280,7 @@ $('#phClearAll').onclick=()=>{ if(!photos.length||!confirm(`Alle ${photos.length
 $('#pdfSave').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name); };
 $('#pdfSend').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveAndSend(p_.blob,p_.name); };
 $('#pdfSaveAs').onclick=()=>{ const p_=pdfPrev; if(!p_)return; closePdfPreview(); saveFile(p_.blob,p_.name,true); };
-$('#pdfZoom').onclick=()=>{ const v=$('#pdfView'), on=!v.classList.contains('zoom'); v.classList.toggle('zoom',on); $('#pdfZoom').setAttribute('aria-pressed',on); $('#pdfZoom').textContent=on?'Ganze Seite':'Vergrößern'; };
-$('#pdfCanvas').ondblclick=()=>$('#pdfZoom').click();
+$('#pdfCanvas').ondblclick=()=>$('#pdfView').classList.toggle('zoom'); // Doppeltippen: vergrößern / ganze Seite
 $('#pdfOverlay').addEventListener('pointerdown',e=>{ if(e.target.id==='pdfOverlay')closePdfPreview(); });
 $('#closeOverlay').onclick=()=>{$('#overlay').hidden=true;};
 $('#overlay').addEventListener('pointerdown',e=>{if(e.target.id==='overlay')$('#overlay').hidden=true;});
