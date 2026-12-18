@@ -180,6 +180,7 @@ button,select,input{font:inherit;color:var(--ink)}
 .pdfcard{width:min(1000px,100%);height:calc(100vh - 48px);height:calc(100dvh - 48px);overflow:hidden}
 .pdfhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .pdfhead .note{margin-top:2px}
+.pdfhr{display:flex;align-items:center;gap:4px;flex:none}.pdfhr .xclose{margin:0 -6px 0 0}
 .pdfview{flex:1 1 0;min-height:0;overflow:auto;background:#e9ebee;border:1px solid var(--line);border-radius:8px;padding:12px;position:relative;-webkit-overflow-scrolling:touch}
 .pdfview canvas.pdfextra{width:min(100%,760px);margin-top:16px}
 .pdfview canvas{display:block;width:100%;height:auto;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.18)}
@@ -351,7 +352,7 @@ button,select,input{font:inherit;color:var(--ink)}
   <div class="toast" id="toast"></div>
   <div class="overlay" id="pdfOverlay" hidden role="dialog" aria-labelledby="pdfTitle">
     <div class="card pdfcard">
-      <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><button class="btn" id="pdfZoom" aria-pressed="false">Vergrößern</button></div>
+      <div class="pdfhead"><div><strong id="pdfTitle">PDF-Vorschau</strong><div class="note" id="pdfInfo"></div></div><div class="pdfhr"><button class="btn" id="pdfZoom" aria-pressed="false">Vergrößern</button><button class="xclose" id="pdfX" title="Schließen" aria-label="PDF-Vorschau schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
       <div class="pdfparts" id="pdfParts" role="group" aria-label="Inhalt des PDF"><span class="note">Inhalt:</span><button class="subtab" data-part="cover">Deckblatt</button><button class="subtab" data-part="plan">Grundriss</button><button class="subtab" data-part="notes">Notizen</button><button class="subtab" data-part="photos">Fotos</button></div>
       <div class="pdfview" id="pdfView"><div class="note" id="pdfWait">Vorschau wird erstellt …</div><canvas id="pdfCanvas" hidden></canvas></div>
       <div class="actions"><button class="btn" id="pdfClose">Abbrechen</button><button class="btn" id="pdfSaveAs"><span class="lg">Speichern unter …</span><span class="sm">Speichern unter …</span></button><button class="btn" id="pdfSend"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span class="lg">Speichern &amp; senden</span><span class="sm">Senden</span></button><button class="btn primary" id="pdfSave"><span class="lg">PDF speichern</span><span class="sm">Speichern</span></button></div>
@@ -2166,7 +2167,7 @@ if(location.hash==='#test')window.__t={get view(){return view;},get ul(){return 
 $('#exSave').onclick=()=>{closeEx(); savePlanFile(false);}; $('#exSaveAs').onclick=()=>{closeEx(); savePlanFile(true);}; $('#exOpen').onclick=()=>{closeEx(); const f=$('#openFile'); f.value=''; f.click();};
 $('#openFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f)openPlanFile(f); };
 $('#exPng').onclick=()=>{closeEx(); exportPng();}; $('#exPdf').onclick=()=>{closeEx(); exportPdf();}; $('#exDxf').onclick=()=>{closeEx(); exportDxf();}; $('#exPhotos').onclick=()=>{closeEx(); exportPhotos();};
-$('#pdfClose').onclick=closePdfPreview;
+$('#pdfClose').onclick=closePdfPreview; $('#pdfX').onclick=closePdfPreview;
 /* ---------- Notizen (Text + Handschrift), getrennt vom Plan-Verlauf gespeichert ---------- */
 const NOTES_KEY='grundriss.notes', INK_W=1000, INK_H=700;
 let notes={text:'',ink:[]}, inkPen='#1d2733', inkErase=false, inkCur=null;
